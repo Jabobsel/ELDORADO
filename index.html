@@ -1547,7 +1547,7 @@
                     : 'Starttegel ontbreekt (plaats tegel A of B)'
             });
 
-            // 2. Gouden Tempels start/finish controle (70a of 70b) vs Eindtegel (Y of Z)
+            // 2. Gouden Tempels start/finish controle (70a of 70b) & 2-3 Tempels voor edelstenen (61-63) vs Eindtegel (Y of Z)
             if (hasTemples) {
                 const hasTempleStart = ids.has('70a') || ids.has('70b');
                 checks.push({
@@ -1555,6 +1555,32 @@
                     label: hasTempleStart
                         ? `Tempel start/finish aanwezig (${ids.has('70a') ? '70A' : '70B'}) — geen Y/Z eindtegel nodig`
                         : 'Tempel start/finish ontbreekt (plaats tegel 70A of 70B)'
+                });
+
+                const templePairs = [
+                    ['61a', '61b'],
+                    ['62a', '62b'],
+                    ['63a', '63b']
+                ];
+                let foundTemples = 0;
+                const activeTempleNames = [];
+                templePairs.forEach(pair => {
+                    if (ids.has(pair[0])) {
+                        foundTemples++;
+                        activeTempleNames.push(pair[0].toUpperCase());
+                    } else if (ids.has(pair[1])) {
+                        foundTemples++;
+                        activeTempleNames.push(pair[1].toUpperCase());
+                    }
+                });
+                const hasEnoughTemples = foundTemples >= 2;
+                checks.push({
+                    ok: hasEnoughTemples,
+                    label: foundTemples === 3
+                        ? `Gouden Tempels: alle 3 tempels voor edelstenen aanwezig (${activeTempleNames.join(', ')})`
+                        : (foundTemples === 2
+                            ? `Gouden Tempels: 2/3 tempels voor edelstenen aanwezig (${activeTempleNames.join(', ')}) — minimaal 2 vereist`
+                            : `Gouden Tempels: ${foundTemples}/3 tempels aanwezig — plaats minimaal 2 of 3 tempels (61a/b, 62a/b, 63a/b) voor de edelstenen`)
                 });
             } else {
                 const hasEndTile = ids.has('Y') || ids.has('Z');
