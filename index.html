@@ -35,6 +35,16 @@
             touch-action: none;
         }
 
+        #hex-grid-layer {
+            position: absolute;
+            left: -25000px;
+            top: -25000px;
+            width: 50000px;
+            height: 50000px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
         .tile-placed {
             position: absolute;
             user-select: none;
@@ -418,6 +428,11 @@
             </div>
             
             <div class="flex-1 overflow-y-auto space-y-4 pr-1 text-sm text-slate-700">
+                <!-- Spelregel-Check Sectie -->
+                <div id="manifest-rules-check" class="p-3.5 rounded-2xl border space-y-2">
+                    <!-- Dynamisch gevuld door evaluateMapRules() -->
+                </div>
+
                 <!-- Kaart-info sectie (ook voor JPG export) -->
                 <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2.5">
                     <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Kaart Details (voor JPG & Delen)</span>
@@ -616,10 +631,59 @@
             <button onclick="shareMapLink()" class="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 bg-white border border-slate-200 text-blue-600 rounded-xl sm:rounded-2xl shadow-md hover:bg-blue-50 transition-all" title="Deel kaart via klikbare link">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
             </button>
+
+            <!-- Live Spelregel-Check Badge -->
+            <button id="rules-status-badge" onclick="openManifestModal()" class="hidden items-center gap-1.5 h-10 sm:h-12 px-3 bg-white border border-slate-200 rounded-xl sm:rounded-2xl shadow-md hover:bg-slate-50 transition-all text-[10px] font-black uppercase tracking-wider" title="Bekijk Spelregel-check & Manifest">
+                <!-- Dynamisch gevuld -->
+            </button>
         </div>
 
         <div id="viewport">
             <div id="canvas-wrapper"></div>
+        </div>
+
+        <!-- Zwevend Hex-Raster Instellingen Paneel -->
+        <div id="hex-grid-popover" class="hidden fixed bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 z-[110] bg-slate-900/95 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl border border-slate-700 w-[92vw] max-w-xs space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <span class="text-[10px] font-black uppercase tracking-widest text-slate-300 flex items-center gap-1.5">⬡ Hex-Raster Instellingen</span>
+                <button onclick="toggleHexPopover(false)" class="text-slate-400 hover:text-white p-0.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-300">Toon hex-raster op bord</span>
+                <input type="checkbox" id="show-grid-checkbox" onchange="setShowHexGrid(this.checked)" class="w-4 h-4 accent-blue-500 cursor-pointer">
+            </div>
+
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-300">½-Hex klikken (2-hex blokkades)</span>
+                <input type="checkbox" id="half-hex-checkbox" checked onchange="setHalfHexSnap(this.checked)" class="w-4 h-4 accent-blue-500 cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+                <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider block">Hex Richting</span>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="btn-orient-pointy" onclick="setHexOrientation('pointy')" class="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all">⬡ Puntig</button>
+                    <button id="btn-orient-flat" onclick="setHexOrientation('flat')" class="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">⬢ Vlak</button>
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Grootte 1 Hex-vakje</span>
+                    <span id="hex-size-value" class="font-mono text-[10px] font-bold text-blue-400">120 px</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="adjustHexSize(-1)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg font-black text-xs">−</button>
+                    <input type="range" id="hex-size-slider" min="40" max="280" value="120" oninput="setHexSize(parseInt(this.value))" class="flex-1 accent-blue-500 cursor-pointer">
+                    <button onclick="adjustHexSize(1)" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg font-black text-xs">+</button>
+                </div>
+            </div>
+
+            <button onclick="alignGridToSelectedTile()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all border border-slate-700">
+                📍 Lijn raster uit op geselecteerde tegel
+            </button>
         </div>
 
         <!-- Universele Dashboard balk onderin -->
@@ -637,13 +701,29 @@
             <!-- Divider -->
             <div class="h-5 sm:h-6 w-[1px] bg-slate-800 shrink-0"></div>
 
-            <!-- Zoom & Fit Sectie -->
+            <!-- Zoom, Fit & Gehele Kaart Roteren -->
             <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <button onclick="adjustZoom(-0.1)" class="p-1 px-2 font-black text-sm text-slate-400 hover:text-white transition-colors" title="Uitzoomen">−</button>
                 <span id="zoom-display" class="font-mono font-bold text-white text-xs min-w-[2.75rem] text-center">30%</span>
                 <button onclick="adjustZoom(0.1)" class="p-1 px-2 font-black text-sm text-slate-400 hover:text-white transition-colors" title="Inzoomen">+</button>
                 <button onclick="fitMapToScreen()" class="ml-0.5 p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg transition-colors" title="Centreer gehele kaart in beeld">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                </button>
+                <button onclick="rotateEntireMap(60)" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg transition-colors" title="Draai gehele kaart 60°">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                </button>
+            </div>
+
+            <!-- Divider -->
+            <div class="h-5 sm:h-6 w-[1px] bg-slate-800 shrink-0"></div>
+
+            <!-- Magneet-modus & Hex-Raster -->
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="btn-snap-toggle" onclick="toggleSnapMode()" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1" title="Magneet-modus op hex-raster">
+                    🧲 <span class="hidden md:inline">Magneet</span>
+                </button>
+                <button id="btn-grid-settings" onclick="toggleHexPopover()" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-black transition-all" title="Hex-raster instellingen">
+                    ⬡
                 </button>
             </div>
 
@@ -735,6 +815,15 @@
         let mapMeta = { title: '', players: '2-4', difficulty: 2, rules: '' };
         let nudgeHistoryTimer = null;
         let savedDesktopSidebarWidth = '';
+
+        // Hex-raster & Magneet-modus instellingen
+        let snapEnabled = false;
+        let showHexGrid = false;
+        let hexSize = 120;
+        let hexOrientation = 'pointy';
+        let halfHexSnap = true;
+        let gridOriginX = 0;
+        let gridOriginY = 0;
         
         // State history voor undo/redo
         let history = [];
@@ -936,6 +1025,28 @@
 
             renderCategoryTabs();
             renderLibrary();
+            updateRulesStatusBadge();
+            saveStateToLocal();
+        }
+
+        function toggleDragons(isActive) {
+            dragonsActive = isActive;
+            document.getElementById('dragons-toggle-desktop').checked = isActive;
+            document.getElementById('dragons-toggle-mobile').checked = isActive;
+
+            renderCategoryTabs();
+            renderLibrary();
+            saveStateToLocal();
+        }
+
+        function toggleGoldenTemples(isActive) {
+            goldenTemplesActive = isActive;
+            document.getElementById('temples-toggle-desktop').checked = isActive;
+            document.getElementById('temples-toggle-mobile').checked = isActive;
+
+            renderCategoryTabs();
+            renderLibrary();
+            updateRulesStatusBadge();
             saveStateToLocal();
         }
 
@@ -1195,6 +1306,29 @@
         function openManifestModal() {
             const data = generateManifestData();
             const requiredBoxes = getRequiredExpansionsList(placedTiles);
+            const rulesResult = evaluateMapRules();
+
+            const rulesBox = document.getElementById('manifest-rules-check');
+            if (rulesBox) {
+                if (placedTiles.length === 0) {
+                    rulesBox.className = 'p-3.5 rounded-2xl border bg-slate-50 border-slate-200 space-y-1.5';
+                    rulesBox.innerHTML = `<span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block">✅ Spelregel-Check</span><p class="text-xs text-slate-400 italic">Plaats tegels op het bord om de kaartregels te controleren.</p>`;
+                } else {
+                    rulesBox.className = rulesResult.allOk
+                        ? 'p-3.5 rounded-2xl border bg-emerald-50/80 border-emerald-200 space-y-2'
+                        : 'p-3.5 rounded-2xl border bg-amber-50/90 border-amber-200 space-y-2';
+                    rulesBox.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-black uppercase tracking-widest ${rulesResult.allOk ? 'text-emerald-800' : 'text-amber-800'}">
+                                ${rulesResult.allOk ? '✅ Kaart voldoet aan spelregels' : '⚠️ Aandachtspunten spelregels'}
+                            </span>
+                        </div>
+                        <ul class="space-y-1 text-[11px] font-semibold">
+                            ${rulesResult.checks.map(c => `<li class="flex items-start gap-1.5 ${c.ok ? 'text-emerald-900' : 'text-amber-900'}"><span class="shrink-0">${c.icon}</span><span>${c.text}</span></li>`).join('')}
+                        </ul>
+                    `;
+                }
+            }
             
             document.getElementById('manifest-title-input').value = mapMeta.title || currentProjectName || '';
             document.getElementById('manifest-players-input').value = mapMeta.players || '2-4';
@@ -1419,7 +1553,14 @@
                     dragonsActive,
                     goldenTemplesActive,
                     sidebarWidth: savedDesktopSidebarWidth,
-                    sidebarOpen
+                    sidebarOpen,
+                    snapEnabled,
+                    showHexGrid,
+                    hexSize,
+                    hexOrientation,
+                    halfHexSnap,
+                    gridOriginX,
+                    gridOriginY
                 };
                 localStorage.setItem('eldorado_active_session', JSON.stringify(state));
             } catch (e) {}
@@ -1441,6 +1582,14 @@
                     dangersMuiscaActive = !!data.dangersMuiscaActive;
                     dragonsActive = !!data.dragonsActive;
                     goldenTemplesActive = !!data.goldenTemplesActive;
+
+                    snapEnabled = !!data.snapEnabled;
+                    showHexGrid = !!data.showHexGrid;
+                    hexSize = data.hexSize || 120;
+                    hexOrientation = data.hexOrientation || 'pointy';
+                    halfHexSnap = data.halfHexSnap !== undefined ? !!data.halfHexSnap : true;
+                    gridOriginX = data.gridOriginX || 0;
+                    gridOriginY = data.gridOriginY || 0;
 
                     sidebarOpen = data.sidebarOpen !== undefined ? data.sidebarOpen : (window.innerWidth >= 768);
                     savedDesktopSidebarWidth = data.sidebarWidth || '';
@@ -1647,6 +1796,10 @@
             historyIndex = 0;
             updateUndoRedoUI();
 
+            // Werk Hex-raster UI & status badge bij
+            updateHexGridUI();
+            updateRulesStatusBadge();
+
             // Werk de menu UI bij op basis van opgeslagen staat of schermbreedte
             updateSidebarUI();
         };
@@ -1849,7 +2002,7 @@
             const isMuisca = !isNaN(num) && num >= 29 && num <= 36;
             const instId = 'inst_' + Math.random().toString(36).substr(2, 9);
             
-            placedTiles.push({
+            const newTile = {
                 id: fileName,
                 instanceId: instId,
                 x: Math.round(centerX),
@@ -1858,9 +2011,19 @@
                 locked: false,
                 isBlockade: isBlockade,
                 isMuisca: isMuisca
-            });
+            };
+            placedTiles.push(newTile);
             selectedTileId = instId;
             renderCanvas();
+            if (snapEnabled) {
+                const el = wrapper.querySelector(`[data-id="${instId}"]`);
+                const w = el ? el.offsetWidth : hexSize;
+                const h = el ? el.offsetHeight : hexSize;
+                const snapped = snapToHexGrid(newTile.x, newTile.y, w, h);
+                newTile.x = snapped.x;
+                newTile.y = snapped.y;
+                renderCanvas();
+            }
             renderLibrary();
             saveStateToLocal();
             pushState(); 
@@ -1932,6 +2095,7 @@
 
         function renderCanvas() {
             wrapper.innerHTML = '';
+            renderHexGrid();
             placedTiles.forEach((tile, idx) => {
                 const isSelected = tile.instanceId === selectedTileId;
                 const isLocked = !!tile.locked;
@@ -2026,6 +2190,397 @@
             } else {
                 if (layerWrapper) layerWrapper.classList.add('hidden');
             }
+            updateRulesStatusBadge();
+        }
+
+        // --- AUTOMATISCHE SPELREGEL-CHECK ---
+        function evaluateMapRules() {
+            const placedIds = new Set(placedTiles.map(t => t.id.replace('.gif', '')));
+            const checks = [];
+
+            const hasTempelTiles = placedTiles.some(t => {
+                const n = parseInt(t.id);
+                return !isNaN(n) && ((n >= 55 && n <= 60) || (n >= 61 && n <= 70));
+            });
+
+            const hasNonTempelTerrain = placedTiles.some(t => {
+                const name = t.id.replace('.gif', '');
+                const n = parseInt(name);
+                if (isNaN(n)) return true; // A..Z
+                return (n >= 1 && n <= 36) || (n >= 45 && n <= 54);
+            });
+
+            const hasMuiscaTiles = placedTiles.some(t => {
+                const n = parseInt(t.id);
+                return !isNaN(n) && n >= 3 && n <= 36;
+            });
+
+            const blockadeCount = placedTiles.filter(t => {
+                const n = parseInt(t.id);
+                return !isNaN(n) && ((n >= 37 && n <= 44) || (n >= 55 && n <= 60));
+            }).length;
+
+            const hasStartAB = placedIds.has('A') || placedIds.has('B');
+            const startABLabel = placedIds.has('A') && placedIds.has('B') ? 'A & B' : (placedIds.has('A') ? 'A' : 'B');
+
+            const hasStart70 = placedIds.has('70a') || placedIds.has('70b');
+            const start70Label = placedIds.has('70a') && placedIds.has('70b') ? '70a & 70b' : (placedIds.has('70a') ? '70a' : '70b');
+
+            const hasEndYZ = placedIds.has('Y') || placedIds.has('Z');
+            const endYZLabel = placedIds.has('Y') && placedIds.has('Z') ? 'Y & Z' : (placedIds.has('Y') ? 'Y' : 'Z');
+
+            if (hasTempelTiles) {
+                if (hasNonTempelTerrain) {
+                    // Gouden Tempels gecombineerd met andere uitbreidingen/basisspel
+                    checks.push({
+                        ok: hasStartAB,
+                        icon: hasStartAB ? '✅' : '❌',
+                        text: hasStartAB
+                            ? `Starttegel deel 1 aanwezig (${startABLabel})`
+                            : 'Starttegel ontbreekt: plaats tegel A of B voor het eerste deel'
+                    });
+                    checks.push({
+                        ok: hasStart70,
+                        icon: hasStart70 ? '✅' : '❌',
+                        text: hasStart70
+                            ? `Start- & finishtegel Gouden Tempels aanwezig (${start70Label})`
+                            : 'Tempel start-/finishtegel ontbreekt: plaats tegel 70a of 70b'
+                    });
+                    if (hasEndYZ) {
+                        checks.push({
+                            ok: false,
+                            icon: '⚠️',
+                            text: `Losse eindtegel (${endYZLabel}) is niet nodig bij Gouden Tempels (finish zit op 70a/70b)`
+                        });
+                    }
+                } else {
+                    // Gouden Tempels stand-alone
+                    checks.push({
+                        ok: hasStart70,
+                        icon: hasStart70 ? '✅' : '❌',
+                        text: hasStart70
+                            ? `Tempel start- & finishtegel aanwezig (${start70Label})`
+                            : 'Starttegel ontbreekt: plaats tegel 70a of 70b'
+                    });
+                    checks.push({
+                        ok: true,
+                        icon: 'ℹ️',
+                        text: 'Stand-alone Tempel: geen losse eindtegel (Y/Z) nodig, finish zit op 70a/70b'
+                    });
+                }
+            } else {
+                // Standaard spel / uitbreidingen zonder Gouden Tempels
+                checks.push({
+                    ok: hasStartAB,
+                    icon: hasStartAB ? '✅' : '❌',
+                    text: hasStartAB
+                        ? `Starttegel aanwezig (${startABLabel})`
+                        : 'Starttegel ontbreekt: plaats tegel A of B'
+                });
+                checks.push({
+                    ok: hasEndYZ,
+                    icon: hasEndYZ ? '✅' : '❌',
+                    text: hasEndYZ
+                        ? `Eindtegel aanwezig (${endYZLabel})`
+                        : 'Eindtegel ontbreekt: plaats tegel Y of Z'
+                });
+            }
+
+            // Muisca 4 shrines controle
+            if (dangersMuiscaActive || hasMuiscaTiles) {
+                const shrinePairs = [
+                    ['29', '30'],
+                    ['31', '32'],
+                    ['33', '34'],
+                    ['35', '36']
+                ];
+                const present = [];
+                const missing = [];
+                shrinePairs.forEach(([sA, sB]) => {
+                    if (placedIds.has(sA) || placedIds.has(sB)) {
+                        present.push(placedIds.has(sA) ? sA : sB);
+                    } else {
+                        missing.push(`${sA} of ${sB}`);
+                    }
+                });
+                const allShrinesOk = missing.length === 0;
+                checks.push({
+                    ok: allShrinesOk,
+                    icon: allShrinesOk ? '✅' : '❌',
+                    text: allShrinesOk
+                        ? `Alle 4 Muisca shrines aanwezig (${present.join(', ')})`
+                        : `Muisca shrines (${present.length}/4): ontbreekt nog ${missing.join(', ')}`
+                });
+            }
+
+            // Blokkades zijn optioneel
+            checks.push({
+                ok: true,
+                icon: 'ℹ️',
+                text: `Blokkades zijn optioneel (${blockadeCount} geplaatst)`
+            });
+
+            return {
+                allOk: checks.every(c => c.ok),
+                checks
+            };
+        }
+
+        function updateRulesStatusBadge() {
+            const badge = document.getElementById('rules-status-badge');
+            if (!badge) return;
+            if (placedTiles.length === 0) {
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+                return;
+            }
+            const res = evaluateMapRules();
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            if (res.allOk) {
+                badge.className = 'flex items-center gap-1.5 h-10 sm:h-12 px-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl sm:rounded-2xl shadow-md hover:bg-emerald-100 transition-all text-[10px] font-black uppercase tracking-wider';
+                badge.innerHTML = '<span>✅</span><span class="hidden sm:inline">Kaart OK</span>';
+            } else {
+                const issueCount = res.checks.filter(c => !c.ok).length;
+                badge.className = 'flex items-center gap-1.5 h-10 sm:h-12 px-3 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl sm:rounded-2xl shadow-md hover:bg-amber-100 transition-all text-[10px] font-black uppercase tracking-wider';
+                badge.innerHTML = `<span>⚠️</span><span class="hidden sm:inline">Check (${issueCount})</span>`;
+            }
+        }
+
+        // --- GEHELE KAART IN ÉÉN KEER DRAAIEN ---
+        function rotateEntireMap(angleDeg = 60) {
+            if (placedTiles.length === 0) {
+                showCustomNotification('Plaats eerst tegels op het bord om te draaien.', true);
+                return;
+            }
+
+            let minCx = Infinity, minCy = Infinity, maxCx = -Infinity, maxCy = -Infinity;
+            const centers = placedTiles.map(t => {
+                const el = wrapper.querySelector(`[data-id="${t.instanceId}"]`);
+                const w = el ? el.offsetWidth : 100;
+                const h = el ? el.offsetHeight : 100;
+                const cx = t.x + w / 2;
+                const cy = t.y + h / 2;
+                if (cx < minCx) minCx = cx;
+                if (cy < minCy) minCy = cy;
+                if (cx > maxCx) maxCx = cx;
+                if (cy > maxCy) maxCy = cy;
+                return { t, w, h, cx, cy };
+            });
+
+            const mapCenterX = (minCx + maxCx) / 2;
+            const mapCenterY = (minCy + maxCy) / 2;
+            const rad = (angleDeg * Math.PI) / 180;
+            const cosA = Math.cos(rad);
+            const sinA = Math.sin(rad);
+
+            centers.forEach(({ t, w, h, cx, cy }) => {
+                const dx = cx - mapCenterX;
+                const dy = cy - mapCenterY;
+                const newCx = mapCenterX + dx * cosA - dy * sinA;
+                const newCy = mapCenterY + dx * sinA + dy * cosA;
+                t.x = Math.round(newCx - w / 2);
+                t.y = Math.round(newCy - h / 2);
+                t.rotation = (t.rotation + angleDeg + 360) % 360;
+            });
+
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+            showCustomNotification(`🔄 Gehele kaart ${angleDeg}° gedraaid`);
+        }
+
+        // --- HEX-RASTER & MAGNEET-MODUS ---
+        function toggleSnapMode() {
+            snapEnabled = !snapEnabled;
+            if (snapEnabled && !showHexGrid) {
+                showHexGrid = true;
+            }
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+            showCustomNotification(snapEnabled ? '🧲 Magneet-modus AAN' : '🧲 Magneet-modus UIT');
+        }
+
+        function toggleHexPopover(forceState) {
+            const pop = document.getElementById('hex-grid-popover');
+            if (!pop) return;
+            const shouldShow = forceState !== undefined ? forceState : pop.classList.contains('hidden');
+            if (shouldShow) pop.classList.remove('hidden');
+            else pop.classList.add('hidden');
+        }
+
+        function setShowHexGrid(val) {
+            showHexGrid = val;
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+        }
+
+        function setHalfHexSnap(val) {
+            halfHexSnap = val;
+            updateHexGridUI();
+            saveStateToLocal();
+        }
+
+        function setHexOrientation(orient) {
+            hexOrientation = orient;
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+        }
+
+        function setHexSize(val) {
+            hexSize = Math.min(Math.max(40, val || 120), 280);
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+        }
+
+        function adjustHexSize(delta) {
+            setHexSize(hexSize + delta);
+        }
+
+        function alignGridToSelectedTile() {
+            if (!selectedTileId) {
+                showCustomNotification('Selecteer eerst een tegel om het raster op uit te lijnen.', true);
+                return;
+            }
+            const tile = placedTiles.find(t => t.instanceId === selectedTileId);
+            const el = wrapper.querySelector(`[data-id="${selectedTileId}"]`);
+            if (!tile || !el) return;
+
+            gridOriginX = Math.round(tile.x + el.offsetWidth / 2);
+            gridOriginY = Math.round(tile.y + el.offsetHeight / 2);
+            showHexGrid = true;
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+            showCustomNotification('📍 Hex-raster uitgelijnd op geselecteerde tegel!');
+        }
+
+        function updateHexGridUI() {
+            const snapBtn = document.getElementById('btn-snap-toggle');
+            if (snapBtn) {
+                snapBtn.className = snapEnabled
+                    ? 'px-2 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1 shadow-md'
+                    : 'px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1';
+            }
+
+            const showCb = document.getElementById('show-grid-checkbox');
+            if (showCb) showCb.checked = showHexGrid;
+
+            const halfCb = document.getElementById('half-hex-checkbox');
+            if (halfCb) halfCb.checked = halfHexSnap;
+
+            const sizeVal = document.getElementById('hex-size-value');
+            if (sizeVal) sizeVal.textContent = `${hexSize} px`;
+
+            const sizeSlider = document.getElementById('hex-size-slider');
+            if (sizeSlider) sizeSlider.value = hexSize;
+
+            const btnPointy = document.getElementById('btn-orient-pointy');
+            const btnFlat = document.getElementById('btn-orient-flat');
+            if (btnPointy && btnFlat) {
+                btnPointy.className = hexOrientation === 'pointy'
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+                btnFlat.className = hexOrientation === 'flat'
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+            }
+        }
+
+        function renderHexGrid() {
+            const existing = document.getElementById('hex-grid-layer');
+            if (existing) existing.remove();
+            if (!showHexGrid) return;
+
+            const d = hexSize;
+            const R = d / Math.sqrt(3);
+            let Wp, Hp, polygonsHTML;
+
+            if (hexOrientation === 'pointy') {
+                Wp = d;
+                Hp = d * Math.sqrt(3);
+                const centers = [
+                    [0, 0], [Wp, 0], [0, Hp], [Wp, Hp], [Wp / 2, Hp / 2]
+                ];
+                polygonsHTML = centers.map(([cx, cy]) => {
+                    const pts = [
+                        `${cx},${cy - R}`,
+                        `${cx + d / 2},${cy - R / 2}`,
+                        `${cx + d / 2},${cy + R / 2}`,
+                        `${cx},${cy + R}`,
+                        `${cx - d / 2},${cy + R / 2}`,
+                        `${cx - d / 2},${cy - R / 2}`
+                    ].join(' ');
+                    return `<polygon points="${pts}" fill="none" stroke="rgba(15, 23, 42, 0.22)" stroke-width="1.5"/>`;
+                }).join('');
+            } else {
+                Wp = d * Math.sqrt(3);
+                Hp = d;
+                const centers = [
+                    [0, 0], [Wp, 0], [0, Hp], [Wp, Hp], [Wp / 2, Hp / 2]
+                ];
+                polygonsHTML = centers.map(([cx, cy]) => {
+                    const pts = [
+                        `${cx + R},${cy}`,
+                        `${cx + R / 2},${cy + d / 2}`,
+                        `${cx - R / 2},${cy + d / 2}`,
+                        `${cx - R},${cy}`,
+                        `${cx - R / 2},${cy - d / 2}`,
+                        `${cx + R / 2},${cy - d / 2}`
+                    ].join(' ');
+                    return `<polygon points="${pts}" fill="none" stroke="rgba(15, 23, 42, 0.22)" stroke-width="1.5"/>`;
+                }).join('');
+            }
+
+            const layer = document.createElement('div');
+            layer.id = 'hex-grid-layer';
+            layer.innerHTML = `
+                <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <pattern id="hex-grid-pattern" width="${Wp}" height="${Hp}" patternUnits="userSpaceOnUse" patternTransform="translate(${25000 + gridOriginX}, ${25000 + gridOriginY})">
+                            ${polygonsHTML}
+                        </pattern>
+                    </defs>
+                    <rect width="100%" height="100%" fill="url(#hex-grid-pattern)"/>
+                </svg>
+            `;
+            wrapper.prepend(layer);
+        }
+
+        function snapToHexGrid(x, y, w, h) {
+            const cx = x + w / 2;
+            const cy = y + h / 2;
+            const rx = cx - gridOriginX;
+            const ry = cy - gridOriginY;
+            const step = halfHexSnap ? 0.5 : 1.0;
+
+            let snappedRx, snappedRy;
+            if (hexOrientation === 'pointy') {
+                const rowH = hexSize * Math.sqrt(3) / 2;
+                const b = ry / rowH;
+                const a = (rx - b * (hexSize / 2)) / hexSize;
+                const aSnap = Math.round(a / step) * step;
+                const bSnap = Math.round(b / step) * step;
+                snappedRx = aSnap * hexSize + bSnap * (hexSize / 2);
+                snappedRy = bSnap * rowH;
+            } else {
+                const colW = hexSize * Math.sqrt(3) / 2;
+                const b = rx / colW;
+                const a = (ry - b * (hexSize / 2)) / hexSize;
+                const aSnap = Math.round(a / step) * step;
+                const bSnap = Math.round(b / step) * step;
+                snappedRx = bSnap * colW;
+                snappedRy = aSnap * hexSize + bSnap * (hexSize / 2);
+            }
+
+            return {
+                x: Math.round(gridOriginX + snappedRx - w / 2),
+                y: Math.round(gridOriginY + snappedRy - h / 2)
+            };
         }
 
         function updateSelectionOverlay() {
@@ -2173,6 +2728,12 @@
                 const vr = viewport.getBoundingClientRect();
                 let targetX = (me.clientX - vr.left - panX) / zoom - dragOffset.x;
                 let targetY = (me.clientY - vr.top - panY) / zoom - dragOffset.y;
+
+                if (snapEnabled) {
+                    const snapped = snapToHexGrid(targetX, targetY, el.offsetWidth, el.offsetHeight);
+                    targetX = snapped.x;
+                    targetY = snapped.y;
+                }
                 
                 dragTarget.x = Math.round(targetX);
                 dragTarget.y = Math.round(targetY);
