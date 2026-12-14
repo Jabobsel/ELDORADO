@@ -840,7 +840,1103 @@
         let calibrationPoints = [];
         
         // State history voor undo/redo
-// ... existing code ... -->
+        let history = [];
+        let historyIndex = -1;
+
+        // Menu statusbeheer
+        let sidebarOpen = window.innerWidth >= 768; 
+
+        // Globale track-vlag
+        let hasPagedOrDragged = false;
+
+        // Globale PointerSet
+        const activePointers = new Set();
+
+        function getCategoryForTile(fileName) {
+            const name = fileName.replace('.gif', '');
+            if (/^(6[1-9]|70)[ab]$/.test(name)) return 'tempels';
+            const num = parseInt(name);
+            
+            if (isNaN(num)) {
+                if (['Y', 'Z'].includes(name)) return 'basisspel';
+                if (['S', 'T', 'U', 'V', 'W', 'X'].includes(name)) return 'demonen';
+                return 'basisspel';
+            } else {
+                if (num === 1 || num === 2) return 'basisspel';
+                if (num >= 3 && num <= 36) return 'muisca';
+                if ((num >= 37 && num <= 44) || (num >= 55 && num <= 60)) return 'blokkades';
+                if (num >= 45 && num <= 54) return 'draken';
+            }
+            return 'basisspel';
+        }
+
+        function getTileZIndexBase(fileName) {
+            const name = fileName.replace('.gif', '');
+            if (/^6[7-9][ab]$/.test(name) || /^70[ab]$/.test(name)) return 0;
+            if (/^6[1-6][ab]$/.test(name)) return 4500;
+            const cat = getCategoryForTile(fileName);
+            if (cat === 'basisspel' || cat === 'demonen') return 0;
+            if (cat === 'muisca') {
+                const num = parseInt(name);
+                if (!isNaN(num) && num >= 29 && num <= 36) return 4000;
+                return 1000;
+            }
+            if (cat === 'draken') return 2000;
+            if (cat === 'blokkades') return 3000;
+            return 0;
+        }
+
+        // --- EXPANSIE SCANNER EN TRANSLATOR ---
+        function getProjectExpansions(project) {
+            let demons = project.expansions?.demons || false;
+            let dangersMuisca = project.expansions?.dangersMuisca || false;
+            let dragons = project.expansions?.dragons || false;
+            let temples = project.expansions?.temples || false;
+
+            if (project.placedTiles) {
+                project.placedTiles.forEach(tile => {
+                    const cat = getCategoryForTile(tile.id);
+                    const num = parseInt(tile.id);
+                    if (cat === 'demonen' || num === 37 || num === 38) {
+                        demons = true;
+                    } else if (cat === 'muisca') {
+                        dangersMuisca = true;
+                    } else if (cat === 'draken') {
+                        dragons = true;
+                    } else if (cat === 'tempels' || (!isNaN(num) && num >= 55 && num <= 60)) {
+                        temples = true;
+                    }
+                });
+            }
+            return { demons, dangersMuisca, dragons, temples };
+        }
+
+        // --- HISTORY ENGINE (UNDO / REDO) ---
+        function pushState() {
+            if (historyIndex < history.length - 1) {
+                history = history.slice(0, historyIndex + 1);
+            }
+            history.push(JSON.stringify(placedTiles));
+            historyIndex++;
+            updateUndoRedoUI();
+            updateRulesStatusBadge();
+        }
+
+        function undo() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                placedTiles = JSON.parse(history[historyIndex]);
+                selectedTileId = null;
+                renderCanvas();
+                renderLibrary();
+                updateUndoRedoUI();
+                updateRulesStatusBadge();
+                saveStateToLocal();
+            }
+        }
+
+        function redo() {
+            if (historyIndex < history.length - 1) {
+                historyIndex++;
+                placedTiles = JSON.parse(history[historyIndex]);
+                selectedTileId = null;
+                renderCanvas();
+                renderLibrary();
+                updateUndoRedoUI();
+                updateRulesStatusBadge();
+                saveStateToLocal();
+            }
+        }
+
+        function updateUndoRedoUI() {
+            const undoBtn = document.getElementById('btn-undo');
+            const redoBtn = document.getElementById('btn-redo');
+            if (undoBtn) undoBtn.disabled = (historyIndex <= 0);
+            if (redoBtn) redoBtn.disabled = (historyIndex >= history.length - 1);
+        }
+
+        // --- CUSTOM CONFIRMATION ENGINE ---
+        let confirmCallback = null;
+
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmModal.classList.remove('hidden');
+            confirmCallback = onConfirm;
+        }
+
+        function closeConfirmModal() {
+            confirmModal.classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-cancel-btn').onclick = closeConfirmModal;
+        document.getElementById('confirm-ok-btn').onclick = () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        };
+
+        // --- SIDEBAR VISIBILITY & RESPONSIVE ENGINE ---
+        function toggleSidebar() {
+            sidebarOpen = !sidebarOpen;
+            updateSidebarUI();
+        }
+
+        function updateSidebarUI() {
+            if (window.innerWidth >= 768) {
+                mainSidebar.style.width = savedDesktopSidebarWidth || '';
+            } else {
+                mainSidebar.style.width = '';
+            }
+
+            if (sidebarOpen) {
+                mainSidebar.classList.remove('hidden');
+                mainSidebar.classList.add('flex');
+            } else {
+                mainSidebar.classList.add('hidden');
+                mainSidebar.classList.remove('flex');
+            }
+            saveStateToLocal();
+        }
+
+        function toggleDemons(isActive) {
+            demonsActive = isActive;
+            document.getElementById('demons-toggle-desktop').checked = isActive;
+            document.getElementById('demons-toggle-mobile').checked = isActive;
+            
+            renderCategoryTabs();
+            renderLibrary();
+            updateRulesStatusBadge();
+            saveStateToLocal();
+        }
+
+        function toggleDangersMuisca(isActive) {
+            dangersMuiscaActive = isActive;
+            document.getElementById('dangers-muisca-toggle-desktop').checked = isActive;
+            document.getElementById('dangers-muisca-toggle-mobile').checked = isActive;
+
+            renderCategoryTabs();
+            renderLibrary();
+            updateRulesStatusBadge();
+            saveStateToLocal();
+        }
+
+        function toggleDragons(isActive) {
+            dragonsActive = isActive;
+            document.getElementById('dragons-toggle-desktop').checked = isActive;
+            document.getElementById('dragons-toggle-mobile').checked = isActive;
+
+            renderCategoryTabs();
+            renderLibrary();
+            updateRulesStatusBadge();
+            saveStateToLocal();
+        }
+
+        function toggleGoldenTemples(isActive) {
+            goldenTemplesActive = isActive;
+            document.getElementById('temples-toggle-desktop').checked = isActive;
+            document.getElementById('temples-toggle-mobile').checked = isActive;
+
+            renderCategoryTabs();
+            renderLibrary();
+            updateRulesStatusBadge();
+            saveStateToLocal();
+        }
+
+        function setCategory(catId) {
+            activeCategory = catId;
+            renderCategoryTabs();
+            renderLibrary();
+        }
+
+        function renderCategoryTabs() {
+            const tabsContainer = document.getElementById('category-tabs');
+            tabsContainer.innerHTML = '';
+            
+            const visibleCategories = categories.filter(cat => {
+                if (cat.id === 'basisspel' || cat.id === 'blokkades') return true;
+                if (cat.id === 'demonen') return demonsActive;
+                if (cat.id === 'muisca') return dangersMuiscaActive;
+                if (cat.id === 'draken') return dragonsActive;
+                if (cat.id === 'tempels') return goldenTemplesActive;
+                return false;
+            });
+
+            const activeIsVisible = visibleCategories.some(cat => cat.id === activeCategory);
+            if (!activeIsVisible) {
+                activeCategory = 'basisspel';
+            }
+
+            visibleCategories.forEach(cat => {
+                const btn = document.createElement('button');
+                const isActive = cat.id === activeCategory;
+                btn.className = `px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider shrink-0 transition-all ${
+                    isActive 
+                        ? 'bg-slate-900 text-white shadow-sm' 
+                        : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+                }`;
+                btn.textContent = cat.label;
+                btn.onclick = () => setCategory(cat.id);
+                tabsContainer.appendChild(btn);
+            });
+        }
+
+        let isSidebarResizing = false;
+
+        sidebarResizeHandle.addEventListener('mousedown', (e) => {
+            isSidebarResizing = true;
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+            e.preventDefault();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isSidebarResizing) return;
+            const newWidth = e.clientX;
+            if (newWidth > 260 && newWidth < 600) {
+                savedDesktopSidebarWidth = `${newWidth}px`;
+                mainSidebar.style.width = savedDesktopSidebarWidth;
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isSidebarResizing) {
+                isSidebarResizing = false;
+                document.body.style.cursor = 'default';
+                document.body.style.userSelect = '';
+                saveStateToLocal();
+            }
+        });
+
+        function cancelDragAndPan() {
+            if (isDraggingTile) {
+                isDraggingTile = false;
+                if (dragTarget) {
+                    const el = document.querySelector(`[data-id="${dragTarget.instanceId}"]`);
+                    if (el) el.classList.remove('tile-active');
+                }
+                dragTarget = null;
+            }
+            if (isPanning) {
+                isPanning = false;
+                viewport.classList.remove('panning');
+            }
+        }
+
+        window.addEventListener('pointerdown', (e) => {
+            activePointers.add(e.pointerId);
+            if (activePointers.size > 1) {
+                cancelDragAndPan();
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            activePointers.delete(e.pointerId);
+        });
+
+        window.addEventListener('pointercancel', (e) => {
+            activePointers.delete(e.pointerId);
+        });
+
+        window.addEventListener('pointerout', (e) => {
+            if (e.pointerType === 'touch') {
+                activePointers.delete(e.pointerId);
+            }
+        });
+
+        viewport.addEventListener('touchmove', function(e) {
+            e.preventDefault();
+        }, { passive: false });
+
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 1) {
+                cancelDragAndPan();
+            }
+        }, { passive: true });
+
+        // Touch Pinch Zoom Engine
+        let touchStartDist = 0;
+        let initialZoom = 0.3;
+        let isPinchZooming = false;
+
+        viewport.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                isPinchZooming = true;
+                touchStartDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                initialZoom = zoom;
+            }
+        });
+
+        viewport.addEventListener('touchmove', (e) => {
+            if (isPinchZooming && e.touches.length === 2) {
+                e.preventDefault(); 
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                
+                const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+
+                const zoomFactor = dist / touchStartDist;
+                const targetZoom = Math.min(Math.max(0.1, initialZoom * zoomFactor), 4.0);
+                
+                const oldZoom = zoom;
+                zoom = targetZoom;
+                const r = viewport.getBoundingClientRect();
+                const mx = midX - r.left;
+                const my = midY - r.top;
+                panX = mx - (mx - panX) * (zoom / oldZoom);
+                panY = my - (my - panY) * (zoom / oldZoom);
+                
+                updateTransform();
+            }
+        });
+
+        viewport.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) {
+                isPinchZooming = false;
+                saveStateToLocal();
+            }
+        });
+
+        function showCustomNotification(msg, isError = false) {
+            const toast = document.getElementById('custom-toast');
+            toast.textContent = msg;
+            toast.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[300] flex bg-slate-900 text-white px-5 py-2.5 rounded-xl shadow-2xl border text-xs font-bold transition-all max-w-[92vw] text-center ${isError ? 'border-red-500' : 'border-emerald-500'}`;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        function getFriendlyName(fileName) {
+            const name = fileName.replace('.gif', '');
+            if (/^(6[1-9]|70)[ab]$/.test(name)) {
+                return `Gouden Tempel ${name.toUpperCase()}`;
+            }
+            const num = parseInt(fileName);
+            if (!isNaN(num)) {
+                if ((num >= 37 && num <= 44) || (num >= 55 && num <= 60)) {
+                    const blockadeNames = {
+                        37: "Jungle (1) [Demonen]",
+                        38: "Jungle (2) [Demonen]",
+                        39: "Jungle (3)",
+                        40: "Jungle (4)",
+                        41: "Munt (1)",
+                        42: "Munt (2)",
+                        43: "Water (1)",
+                        44: "Water (2)",
+                        55: "Tempel Blokkade 55",
+                        56: "Tempel Blokkade 56",
+                        57: "Tempel Blokkade 57",
+                        58: "Tempel Blokkade 58",
+                        59: "Tempel Blokkade 59",
+                        60: "Tempel Blokkade 60"
+                    };
+                    return `Blokkade ${blockadeNames[num] || num}`;
+                }
+                if (num >= 45 && num <= 53) {
+                    return `Draken Tegel ${num} (Open)`;
+                }
+                if (num === 54) {
+                    return `Draken Tegel 54 (Dicht)`;
+                }
+            }
+            return `Tegel ${name}`;
+        }
+
+        function toggleProjectDrawer() {
+            projectDrawer.classList.toggle('hidden');
+        }
+
+        // --- HEX-RASTER & MAGNEET ENGINE ---
+        function snapToHexGrid(x, y) {
+            if (!snapEnabled) return { x: Math.round(x), y: Math.round(y) };
+            const s = hexSize * snapStep;
+            if (hexOrientation === 'pointy') {
+                const colW = Math.sqrt(3) * s;
+                const rowH = 1.5 * s;
+                const row = Math.round((y - gridOriginY) / rowH);
+                const rowOffset = (Math.abs(row) % 2 === 1) ? (colW / 2) : 0;
+                const col = Math.round((x - gridOriginX - rowOffset) / colW);
+                return {
+                    x: Math.round(gridOriginX + col * colW + rowOffset),
+                    y: Math.round(gridOriginY + row * rowH)
+                };
+            } else {
+                const colW = 1.5 * s;
+                const rowH = Math.sqrt(3) * s;
+                const col = Math.round((x - gridOriginX) / colW);
+                const colOffset = (Math.abs(col) % 2 === 1) ? (rowH / 2) : 0;
+                const row = Math.round((y - gridOriginY - colOffset) / rowH);
+                return {
+                    x: Math.round(gridOriginX + col * colW),
+                    y: Math.round(gridOriginY + row * rowH + colOffset)
+                };
+            }
+        }
+
+        function toggleSnapMode() {
+            snapEnabled = !snapEnabled;
+            if (snapEnabled && !showHexGrid) {
+                showHexGrid = true;
+            }
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+            showCustomNotification(snapEnabled ? '🧲 Magneet-modus op hex-raster actief!' : 'Magneet-modus uitgeschakeld.');
+        }
+
+        function toggleHexPopover(forceState) {
+            const pop = document.getElementById('hex-grid-popover');
+            if (!pop) return;
+            if (typeof forceState === 'boolean') {
+                pop.classList.toggle('hidden', !forceState);
+            } else {
+                pop.classList.toggle('hidden');
+            }
+            updateHexGridUI();
+        }
+
+        function setShowHexGrid(val) {
+            showHexGrid = !!val;
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+        }
+
+        function setHexOrientation(orient) {
+            hexOrientation = orient;
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+        }
+
+        function setSnapStep(step) {
+            snapStep = step;
+            updateHexGridUI();
+            saveStateToLocal();
+        }
+
+        function setHexSize(val) {
+            const parsed = Math.round((parseFloat(val) || 89.5) * 2) / 2;
+            hexSize = Math.min(Math.max(10, parsed), 400);
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+        }
+
+        function adjustHexSize(delta) {
+            setHexSize(hexSize + delta);
+        }
+
+        function startHexCalibration() {
+            if (placedTiles.length === 0) {
+                showCustomNotification('Leg eerst een tegel op het bord om op te meten.', true);
+                return;
+            }
+            isCalibratingHex = true;
+            calibrationPoints = [];
+            viewport.classList.add('calibrating');
+            toggleHexPopover(false);
+            showCustomNotification('📏 Klik 1: Klik op het midden van één hex-vakje op een tegel.');
+        }
+
+        function cancelHexCalibration() {
+            isCalibratingHex = false;
+            calibrationPoints = [];
+            viewport.classList.remove('calibrating');
+        }
+
+        function handleHexCalibrationClick(e) {
+            const vr = viewport.getBoundingClientRect();
+            const wx = (e.clientX - vr.left - panX) / zoom;
+            const wy = (e.clientY - vr.top - panY) / zoom;
+            calibrationPoints.push({ x: wx, y: wy });
+
+            if (calibrationPoints.length === 1) {
+                showCustomNotification('📏 Klik 2: Klik nu op het midden van het hex-vakje ernaast.');
+            } else if (calibrationPoints.length >= 2) {
+                const p1 = calibrationPoints[0];
+                const p2 = calibrationPoints[1];
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist >= 15 && dist <= 650) {
+                    const angle = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI);
+                    const isHorizontal = (angle < 20 || angle > 160);
+                    const isVertical = (angle > 70 && angle < 110);
+
+                    if (isHorizontal) {
+                        hexOrientation = 'pointy';
+                    } else if (isVertical) {
+                        hexOrientation = 'flat';
+                    }
+
+                    const measuredSize = Math.round((dist / Math.sqrt(3)) * 2) / 2;
+                    hexSize = Math.min(Math.max(10, measuredSize), 400);
+                    gridOriginX = Math.round(p1.x);
+                    gridOriginY = Math.round(p1.y);
+                    showHexGrid = true;
+                    snapEnabled = true;
+
+                    updateHexGridUI();
+                    renderHexGrid();
+                    saveStateToLocal();
+                    showCustomNotification(`✅ Op het oog gemeten: ${hexSize} px (${hexOrientation === 'pointy' ? 'Puntig' : 'Vlak'})!`);
+                } else {
+                    showCustomNotification('Afstand te klein of te groot. Probeer opnieuw.', true);
+                }
+                cancelHexCalibration();
+            }
+        }
+
+        function alignGridToSelectedTile() {
+            let target = placedTiles.find(t => t.instanceId === selectedTileId);
+            if (!target && placedTiles.length > 0) {
+                target = placedTiles[0];
+            }
+            if (!target) {
+                showCustomNotification('Plaats eerst een tegel op het bord.', true);
+                return;
+            }
+            gridOriginX = Math.round(target.x);
+            gridOriginY = Math.round(target.y);
+            showHexGrid = true;
+            updateHexGridUI();
+            renderHexGrid();
+            saveStateToLocal();
+            showCustomNotification('📍 Hex-raster uitgelijnd op de tegel!');
+        }
+
+        function updateHexGridUI() {
+            const snapBtn = document.getElementById('btn-snap-toggle');
+            if (snapBtn) {
+                if (snapEnabled) {
+                    snapBtn.className = 'px-2 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1 shadow-md';
+                } else {
+                    snapBtn.className = 'px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1';
+                }
+            }
+            const gridBtn = document.getElementById('btn-grid-settings');
+            if (gridBtn) {
+                gridBtn.className = showHexGrid
+                    ? 'p-1.5 bg-slate-700 text-blue-400 rounded-lg text-xs font-black transition-all border border-blue-500/40'
+                    : 'p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-black transition-all';
+            }
+            const showCb = document.getElementById('show-grid-checkbox');
+            if (showCb) showCb.checked = showHexGrid;
+
+            const step1 = document.getElementById('btn-step-1');
+            const step05 = document.getElementById('btn-step-05');
+            const step025 = document.getElementById('btn-step-025');
+            if (step1 && step05 && step025) {
+                step1.className = snapStep === 1
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+                step05.className = snapStep === 0.5
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+                step025.className = snapStep === 0.25
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+            }
+
+            const pBtn = document.getElementById('btn-orient-pointy');
+            const fBtn = document.getElementById('btn-orient-flat');
+            if (pBtn && fBtn) {
+                pBtn.className = hexOrientation === 'pointy'
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+                fBtn.className = hexOrientation === 'flat'
+                    ? 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+            }
+
+            const sizeVal = document.getElementById('hex-size-value');
+            const sizeSlider = document.getElementById('hex-size-slider');
+            if (sizeVal) sizeVal.textContent = `${hexSize} px`;
+            if (sizeSlider) sizeSlider.value = hexSize;
+        }
+
+        function renderHexGrid() {
+            let gridLayer = document.getElementById('hex-grid-layer');
+            if (!showHexGrid) {
+                if (gridLayer) gridLayer.remove();
+                return;
+            }
+            if (!gridLayer) {
+                gridLayer = document.createElement('div');
+                gridLayer.id = 'hex-grid-layer';
+                wrapper.prepend(gridLayer);
+            }
+
+            const s = hexSize;
+            let patW, patH, pathD;
+
+            if (hexOrientation === 'pointy') {
+                const w = Math.sqrt(3) * s;
+                const h = 3 * s;
+                patW = w;
+                patH = h;
+                const hw = w / 2;
+                pathD = `M ${hw} 0 L ${hw} ${0.5 * s} M ${hw} ${0.5 * s} L ${w} ${s} L ${w} ${2 * s} L ${hw} ${2.5 * s} M ${hw} ${0.5 * s} L 0 ${s} L 0 ${2 * s} L ${hw} ${2.5 * s} L ${hw} ${3 * s}`;
+            } else {
+                const w = 3 * s;
+                const h = Math.sqrt(3) * s;
+                patW = w;
+                patH = h;
+                const hh = h / 2;
+                pathD = `M 0 ${hh} L ${0.5 * s} ${hh} M ${0.5 * s} ${hh} L ${s} 0 L ${2 * s} 0 L ${2.5 * s} ${hh} M ${0.5 * s} ${hh} L ${s} ${h} L ${2 * s} ${h} L ${2.5 * s} ${hh} L ${3 * s} ${hh}`;
+            }
+
+            const ox = ((gridOriginX % patW) + patW) % patW;
+            const oy = ((gridOriginY % patH) + patH) % patH;
+
+            gridLayer.innerHTML = `
+                <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <pattern id="hex-pattern" width="${patW}" height="${patH}" patternUnits="userSpaceOnUse" x="${ox}" y="${oy}">
+                            <path d="${pathD}" fill="none" stroke="rgba(15, 23, 42, 0.22)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+                            <circle cx="${patW / 2}" cy="${patH / 2}" r="1.5" fill="rgba(59, 130, 246, 0.35)" />
+                        </pattern>
+                    </defs>
+                    <rect width="100%" height="100%" fill="url(#hex-pattern)" />
+                </svg>
+            `;
+        }
+
+        // --- SPELREGEL-CHECK ENGINE ---
+        function evaluateMapRules() {
+            const ids = new Set(placedTiles.map(t => t.id.replace('.gif', '')));
+            const checks = [];
+
+            if (placedTiles.length === 0) {
+                return { isEmpty: true, allValid: false, checks: [] };
+            }
+
+            const hasTemples = goldenTemplesActive || Array.from(ids).some(id => /^(6[1-9]|70)[ab]$/.test(id) || ['55','56','57','58','59','60'].includes(id));
+            const hasMuisca = dangersMuiscaActive || Array.from(ids).some(id => {
+                const n = parseInt(id);
+                return !isNaN(n) && n >= 3 && n <= 36;
+            });
+
+            // 1. Starttegel controle (A of B)
+            const hasBasisStart = ids.has('A') || ids.has('B');
+            checks.push({
+                ok: hasBasisStart,
+                label: hasBasisStart
+                    ? `Starttegel aanwezig (${ids.has('A') ? 'A' : 'B'})`
+                    : 'Starttegel ontbreekt (plaats tegel A of B)'
+            });
+
+            // 2. Gouden Tempels start/finish controle (70a of 70b) vs Eindtegel (Y of Z)
+            if (hasTemples) {
+                const hasTempleStart = ids.has('70a') || ids.has('70b');
+                checks.push({
+                    ok: hasTempleStart,
+                    label: hasTempleStart
+                        ? `Tempel start/finish aanwezig (${ids.has('70a') ? '70A' : '70B'}) — geen Y/Z eindtegel nodig`
+                        : 'Tempel start/finish ontbreekt (plaats tegel 70A of 70B)'
+                });
+            } else {
+                const hasEndTile = ids.has('Y') || ids.has('Z');
+                checks.push({
+                    ok: hasEndTile,
+                    label: hasEndTile
+                        ? `El Dorado eindtegel aanwezig (${ids.has('Y') ? 'Y' : 'Z'})`
+                        : 'El Dorado eindtegel ontbreekt (plaats tegel Y of Z)'
+                });
+            }
+
+            // 3. Muisca 4 Shrines controle (29/30, 31/32, 33/34, 35/36)
+            if (hasMuisca) {
+                const shrinePairs = [
+                    ['29', '30'],
+                    ['31', '32'],
+                    ['33', '34'],
+                    ['35', '36']
+                ];
+                let foundShrines = 0;
+                const missingShrines = [];
+                shrinePairs.forEach(pair => {
+                    if (ids.has(pair[0]) || ids.has(pair[1])) {
+                        foundShrines++;
+                    } else {
+                        missingShrines.push(`${pair[0]}/${pair[1]}`);
+                    }
+                });
+                const all4Shrines = (foundShrines === 4);
+                checks.push({
+                    ok: all4Shrines,
+                    label: all4Shrines
+                        ? 'Muisca: alle 4 shrines zijn op het bord geplaatst'
+                        : `Muisca: ${foundShrines}/4 shrines aanwezig (mis nog: ${missingShrines.join(', ')})`
+                });
+            }
+
+            // 4. Blokkades informatief (optioneel)
+            const blockadeCount = placedTiles.filter(t => {
+                const n = parseInt(t.id);
+                return !isNaN(n) && ((n >= 37 && n <= 44) || (n >= 55 && n <= 60));
+            }).length;
+            checks.push({
+                ok: true,
+                info: true,
+                label: blockadeCount > 0
+                    ? `${blockadeCount} blokkade(s) geplaatst (optioneel)`
+                    : 'Geen blokkades geplaatst (optioneel in de spelregels)'
+            });
+
+            const allValid = checks.every(c => c.ok);
+            return { isEmpty: false, allValid, checks };
+        }
+
+        function updateRulesStatusBadge() {
+            const badge = document.getElementById('rules-status-badge');
+            if (!badge) return;
+            const res = evaluateMapRules();
+            if (res.isEmpty) {
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+                return;
+            }
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            if (res.allValid) {
+                badge.className = 'flex items-center gap-1.5 h-10 sm:h-12 px-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl sm:rounded-2xl shadow-md hover:bg-emerald-100 transition-all text-[10px] font-black uppercase tracking-wider';
+                badge.innerHTML = `<span>✅</span><span class="hidden sm:inline">Kaart Klopt</span>`;
+            } else {
+                const missingCount = res.checks.filter(c => !c.ok).length;
+                badge.className = 'flex items-center gap-1.5 h-10 sm:h-12 px-3 bg-amber-50 border border-amber-300 text-amber-900 rounded-xl sm:rounded-2xl shadow-md hover:bg-amber-100 transition-all text-[10px] font-black uppercase tracking-wider';
+                badge.innerHTML = `<span>⚠️</span><span class="hidden sm:inline">${missingCount} Regel-check</span>`;
+            }
+        }
+
+        // --- GEHELE KAART ROTEREN (60°) ---
+        function rotateEntireMap(angleDeg = 60) {
+            if (placedTiles.length === 0) {
+                showCustomNotification('Plaats eerst tegels op het bord om te draaien.', true);
+                return;
+            }
+
+            let sumX = 0, sumY = 0;
+            placedTiles.forEach(t => {
+                const el = document.querySelector(`[data-id="${t.instanceId}"]`);
+                const w = el ? el.offsetWidth : 0;
+                const h = el ? el.offsetHeight : 0;
+                sumX += t.x + w / 2;
+                sumY += t.y + h / 2;
+            });
+            const cx = sumX / placedTiles.length;
+            const cy = sumY / placedTiles.length;
+
+            const rad = (angleDeg * Math.PI) / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+
+            placedTiles.forEach(t => {
+                const el = document.querySelector(`[data-id="${t.instanceId}"]`);
+                const w = el ? el.offsetWidth : 0;
+                const h = el ? el.offsetHeight : 0;
+                const tileCx = t.x + w / 2;
+                const tileCy = t.y + h / 2;
+
+                const dx = tileCx - cx;
+                const dy = tileCy - cy;
+                const newTileCx = cx + (dx * cos - dy * sin);
+                const newTileCy = cy + (dx * sin + dy * cos);
+
+                t.x = Math.round(newTileCx - w / 2);
+                t.y = Math.round(newTileCy - h / 2);
+                t.rotation = ((t.rotation + angleDeg) % 360 + 360) % 360;
+            });
+
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+            showCustomNotification(`🔄 Gehele kaart ${angleDeg}° gedraaid!`);
+        }
+
+        function generateManifestData() {
+            const activeTegels = [];
+            const activeBlokkades = [];
+            
+            placedTiles.forEach(tile => {
+                const name = tile.id.replace('.gif', '');
+                const num = parseInt(tile.id);
+                const isBlockade = !isNaN(num) && ((num >= 37 && num <= 44) || (num >= 55 && num <= 60));
+                if (isBlockade) {
+                    activeBlokkades.push(getFriendlyName(tile.id));
+                } else {
+                    activeTegels.push(name.toUpperCase());
+                }
+            });
+
+            const exps = getProjectExpansions({ placedTiles });
+            const requiredBoxes = ['🗺️ Basisspel'];
+            if (exps.demons) requiredBoxes.push('😈 Hexen & Demonen');
+            if (exps.dangersMuisca) requiredBoxes.push('🏺 Muisca');
+            if (exps.dragons) requiredBoxes.push('🐉 Dragons & Treasures');
+            if (exps.temples) requiredBoxes.push('🏛️ Gouden Tempels');
+
+            return {
+                tegels: [...new Set(activeTegels)].sort(),
+                blokkades: [...new Set(activeBlokkades)].sort(),
+                boxes: requiredBoxes
+            };
+        }
+
+        function updateMapMetaFromManifest() {
+            mapMeta.title = document.getElementById('manifest-title-input').value.trim();
+            mapMeta.players = document.getElementById('manifest-players-input').value;
+            mapMeta.difficulty = parseInt(document.getElementById('manifest-difficulty-input').value) || 2;
+            mapMeta.rules = document.getElementById('manifest-rules-input').value.trim();
+            if (mapMeta.title) currentProjectName = mapMeta.title;
+            saveStateToLocal();
+        }
+
+        function openManifestModal() {
+            const data = generateManifestData();
+            const ruleEval = evaluateMapRules();
+
+            const rulesBox = document.getElementById('manifest-rules-check');
+            if (ruleEval.isEmpty) {
+                rulesBox.className = 'p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-1.5';
+                rulesBox.innerHTML = `<span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Spelregel-Check</span><p class="text-xs text-slate-500">Plaats tegels op het bord om de spelregels te controleren.</p>`;
+            } else {
+                rulesBox.className = ruleEval.allValid
+                    ? 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 space-y-1.5'
+                    : 'p-3.5 rounded-2xl border border-amber-200 bg-amber-50/70 space-y-1.5';
+                rulesBox.innerHTML = `
+                    <span class="text-[10px] font-black uppercase tracking-widest block ${ruleEval.allValid ? 'text-emerald-800' : 'text-amber-900'}">
+                        ${ruleEval.allValid ? '✅ Spelregel-Check: Klaar om te spelen!' : '⚠️ Spelregel-Check: Let op'}
+                    </span>
+                    <ul class="space-y-1 text-xs">
+                        ${ruleEval.checks.map(c => `
+                            <li class="flex items-start gap-1.5 ${c.info ? 'text-slate-600' : (c.ok ? 'text-emerald-800 font-semibold' : 'text-amber-900 font-bold')}">
+                                <span>${c.info ? 'ℹ️' : (c.ok ? '✅' : '⚠️')}</span>
+                                <span>${c.label}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                `;
+            }
+
+            document.getElementById('manifest-title-input').value = mapMeta.title || currentProjectName || '';
+            document.getElementById('manifest-players-input').value = mapMeta.players || '2-4';
+            document.getElementById('manifest-difficulty-input').value = String(mapMeta.difficulty || 2);
+            document.getElementById('manifest-rules-input').value = mapMeta.rules || '';
+            
+            const eList = document.getElementById('manifest-expansions-list');
+            const tList = document.getElementById('manifest-tegels-list');
+            const bList = document.getElementById('manifest-blokkades-list');
+
+            eList.innerHTML = data.boxes.map(box => `<span class="bg-slate-800 text-white px-2.5 py-1 rounded-lg font-bold text-[10px]">${box}</span>`).join('');
+
+            tList.innerHTML = data.tegels.length > 0 
+                ? data.tegels.map(t => `<span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-md font-bold">${t}</span>`).join('') 
+                : '<span class="text-slate-400 italic text-[10px]">Geen speltegels geplaatst</span>';
+
+            bList.innerHTML = data.blokkades.length > 0 
+                ? data.blokkades.map(b => `<span class="bg-amber-100 text-amber-800 px-2 py-1 rounded-md font-bold text-[10px]">${b}</span>`).join('') 
+                : '<span class="text-slate-400 italic text-[10px]">Geen blokkades geplaatst</span>';
+
+            document.getElementById('manifest-modal').classList.remove('hidden');
+        }
+
+        function closeManifestModal() {
+            document.getElementById('manifest-modal').classList.add('hidden');
+        }
+
+        function copyTextFallback(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed'; 
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showCustomNotification(successMsg);
+            } catch (err) {
+                showCustomNotification('Kopiëren mislukt. Probeer het handmatig.', true);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyManifestToClipboard() {
+            const data = generateManifestData();
+            const title = mapMeta.title || currentProjectName || 'El Dorado Kaart';
+            const stars = '⭐'.repeat(mapMeta.difficulty || 2);
+            let text = `=== ${title.toUpperCase()} ===\n`;
+            text += `Spelers: ${mapMeta.players || '2-4'} | Moeilijkheid: ${stars}\n`;
+            if (mapMeta.rules) text += `Huisregels: ${mapMeta.rules}\n`;
+            text += `\nBenodigde Speldozen:\n${data.boxes.join(", ")}\n`;
+            text += `\nGrote Tegels:\n${data.tegels.length > 0 ? data.tegels.join(", ") : "Geen"}\n`;
+            text += `\nBlokkades:\n${data.blokkades.length > 0 ? data.blokkades.join(", ") : "Geen"}\n`;
+            text += `\nGemaakt met Tegel Studio Pro!`;
+
+            copyTextFallback(text, 'Manifest gekopieerd naar klembord!');
+        }
+
+        function shareMapLink() {
+            if (placedTiles.length === 0) {
+                showCustomNotification('Plaats eerst tegels op het bord om te delen.', true);
+                return;
+            }
+            const payload = {
+                v: 1,
+                m: mapMeta,
+                t: placedTiles.map(t => [t.id, Math.round(t.x), Math.round(t.y), t.rotation, t.locked ? 1 : 0])
+            };
+            const jsonStr = JSON.stringify(payload);
+            const encoded = btoa(encodeURIComponent(jsonStr));
+            const baseUrl = window.location.href.split('#')[0];
+            const shareUrl = `${baseUrl}#map=${encoded}`;
+            copyTextFallback(shareUrl, 'Deelbare kaart-link gekopieerd! Plak hem in WhatsApp.');
+        }
+
+        function loadMapFromUrlHash() {
+            const hash = window.location.hash;
+            if (!hash || !hash.startsWith('#map=')) return false;
+            try {
+                const encoded = hash.slice(5);
+                const jsonStr = decodeURIComponent(atob(encoded));
+                const payload = JSON.parse(jsonStr);
+                if (!payload || !Array.isArray(payload.t)) return false;
+
+                placedTiles = payload.t.map(item => {
+                    const fileName = item[0];
+                    const num = parseInt(fileName);
+                    return {
+                        id: fileName,
+                        instanceId: 'inst_' + Math.random().toString(36).substr(2, 9),
+                        x: item[1] || 0,
+                        y: item[2] || 0,
+                        rotation: item[3] || 0,
+                        locked: !!item[4],
+                        isBlockade: !isNaN(num) && ((num >= 37 && num <= 44) || (num >= 55 && num <= 60)),
+                        isMuisca: !isNaN(num) && num >= 29 && num <= 36
+                    };
+                });
+
+                if (payload.m) {
+                    mapMeta = {
+                        title: payload.m.title || 'Gedeelde Kaart',
+                        players: payload.m.players || '2-4',
+                        difficulty: payload.m.difficulty || 2,
+                        rules: payload.m.rules || ''
+                    };
+                    currentProjectName = mapMeta.title;
+                }
+
+                const exps = getProjectExpansions({ placedTiles });
+                toggleDemons(exps.demons);
+                toggleDangersMuisca(exps.dangersMuisca);
+                toggleDragons(exps.dragons);
+                toggleGoldenTemples(exps.temples);
+
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+                showCustomNotification(`Gedeelde kaart "${mapMeta.title || 'Ontwerp'}" geladen!`);
+                return true;
+            } catch (err) {
+                console.error('Fout bij laden van gedeelde link:', err);
+                return false;
+            }
+        }
+
+        function exportProjects() {
+            const projects = localStorage.getItem('eldorado_saved_projects');
+            if (!projects || projects === '{}') {
+                showCustomNotification('Er zijn geen projecten om te exporteren.', true);
+                return;
+            }
+            const blob = new Blob([projects], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `eldorado_back_up_${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showCustomNotification('Back-up succesvol gedownload!');
+        }
+
+        function triggerImport() {
+            document.getElementById('import-file-input').click();
+        }
+
+        function importProjects(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const importedData = JSON.parse(evt.target.result);
+                    if (typeof importedData !== 'object' || Array.isArray(importedData)) {
+                        throw new Error('Bestand is geen geldig projectenbestand.');
+                    }
+                    
+                    const existing = getAllProjects();
+                    const merged = { ...existing, ...importedData };
+                    
+                    localStorage.setItem('eldorado_saved_projects', JSON.stringify(merged));
+                    renderProjectList();
+                    showCustomNotification('Projecten succesvol geïmporteerd!');
+                    e.target.value = ''; 
+                } catch(err) {
+                    showCustomNotification('Fout bij importeren: Ongeldig bestandsformaat.', true);
+                    e.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        let currentProjectName = null;
+
+        function saveStateToLocal() {
+            const state = { 
+                placedTiles, 
+                zoom, 
+                panX, 
+                panY, 
+                currentProjectName,
+                mapMeta,
+                demonsActive,
+                dangersMuiscaActive,
+                dragonsActive,
+                goldenTemplesActive,
+                snapEnabled,
+                showHexGrid,
+                hexSize,
+                hexOrientation,
+                snapStep,
+                gridOriginX,
+                gridOriginY,
+                sidebarWidth: savedDesktopSidebarWidth,
+                sidebarOpen
+            };
+            localStorage.setItem('eldorado_active_session', JSON.stringify(state));
+        }
+
+        function loadStateFromLocal() {
+            const saved = localStorage.getItem('eldorado_active_session');
+            if (saved) {
+                try {
+                    const data = JSON.parse(saved);
+                    placedTiles = data.placedTiles || [];
+                    zoom = data.zoom || 0.3;
+                    panX = data.panX || 0;
+                    panY = data.panY || 0;
+                    currentProjectName = data.currentProjectName || null;
+                    if (data.mapMeta) {
+                        mapMeta = { ...mapMeta, ...data.mapMeta };
+                    }
+                    
                     demonsActive = !!data.demonsActive;
                     dangersMuiscaActive = !!data.dangersMuiscaActive;
                     dragonsActive = !!data.dragonsActive;
@@ -855,12 +1951,1031 @@
                     gridOriginY = data.gridOriginY || 0;
 
                     sidebarOpen = data.sidebarOpen !== undefined ? data.sidebarOpen : (window.innerWidth >= 768);
-// ... existing code ... -->
-        function setHexSize(val) {
-            const parsed = Math.round((parseFloat(val) || 89.5) * 2) / 2;
-            hexSize = Math.min(Math.max(10, parsed), 400);
+
+                    document.getElementById('demons-toggle-desktop').checked = demonsActive;
+                    document.getElementById('dangers-muisca-toggle-desktop').checked = dangersMuiscaActive;
+                    document.getElementById('dragons-toggle-desktop').checked = dragonsActive;
+                    document.getElementById('temples-toggle-desktop').checked = goldenTemplesActive;
+
+                    document.getElementById('demons-toggle-mobile').checked = demonsActive;
+                    document.getElementById('dangers-muisca-toggle-mobile').checked = dangersMuiscaActive;
+                    document.getElementById('dragons-toggle-mobile').checked = dragonsActive;
+                    document.getElementById('temples-toggle-mobile').checked = goldenTemplesActive;
+
+                    if (data.sidebarWidth) {
+                        savedDesktopSidebarWidth = data.sidebarWidth;
+                    }
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+            return false;
+        }
+
+        function getAllProjects() {
+            const projects = localStorage.getItem('eldorado_saved_projects');
+            return projects ? JSON.parse(projects) : {};
+        }
+
+        function renderProjectList() {
+            const projects = getAllProjects();
+            projectList.innerHTML = '';
+            
+            const names = Object.keys(projects).sort();
+            
+            if (projectCount) {
+                projectCount.textContent = names.length;
+            }
+
+            if (names.length === 0) {
+                projectList.innerHTML = '<p class="text-[10px] text-slate-300 italic px-2 py-10 text-center uppercase tracking-widest font-bold">Leeg</p>';
+                return;
+            }
+
+            names.forEach(name => {
+                const p = projects[name];
+                const exps = getProjectExpansions(p);
+                const isActive = currentProjectName === name;
+                
+                let styledBadgesHTML = '';
+                if (exps.demons) {
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-purple-100 text-purple-800'}">😈 Demons</span> `;
+                }
+                if (exps.dangersMuisca) {
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-amber-100 text-amber-800'}">🏺 Muisca</span> `;
+                }
+                if (exps.dragons) {
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-emerald-100 text-emerald-800'}">🐉 Dragons</span> `;
+                }
+                if (exps.temples) {
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-yellow-100 text-yellow-800'}">🏛️ Tempels</span> `;
+                }
+                if (!exps.demons && !exps.dangersMuisca && !exps.dragons && !exps.temples) {
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-200' : 'bg-slate-100 text-slate-500'}">🗺️ Basis</span> `;
+                }
+
+                const metaLine = p.mapMeta
+                    ? `<span class="text-[8px] font-bold ${isActive ? 'text-blue-200' : 'text-slate-400'}">👥 ${p.mapMeta.players || '2-4'} • ${'⭐'.repeat(p.mapMeta.difficulty || 2)}</span>`
+                    : '';
+
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-2.5 px-3 rounded-xl transition-all cursor-pointer group ${isActive ? 'bg-blue-600 text-white shadow-md' : 'bg-white hover:bg-slate-100 border border-slate-100'}`;
+                div.innerHTML = `
+                    <div class="flex flex-col overflow-hidden flex-1" onclick="loadProject('${name.replace(/'/g, "\\'")}')">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-black truncate tracking-tight uppercase ${isActive ? 'text-white' : 'text-slate-900'}">${name}</span>
+                            ${metaLine}
+                        </div>
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                            ${styledBadgesHTML}
+                        </div>
+                    </div>
+                    <button onclick="deleteProject('${name.replace(/'/g, "\\'")}', event)" class="p-1.5 hover:text-red-500 transition-all opacity-70 sm:opacity-0 group-hover:opacity-100 shrink-0 ml-2 ${isActive ? 'text-blue-200 hover:text-white' : 'text-slate-400'}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                    </button>
+                `;
+                projectList.appendChild(div);
+            });
+        }
+
+        function openSaveModal() {
+            nameInput.value = mapMeta.title || currentProjectName || '';
+            document.getElementById('meta-players-save').value = mapMeta.players || '2-4';
+            document.getElementById('meta-difficulty-save').value = String(mapMeta.difficulty || 2);
+            document.getElementById('meta-rules-save').value = mapMeta.rules || '';
+            saveModal.classList.remove('hidden');
+            nameInput.focus();
+        }
+
+        function closeSaveModal() {
+            saveModal.classList.add('hidden');
+        }
+
+        function confirmSaveProject() {
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            mapMeta = {
+                title: name,
+                players: document.getElementById('meta-players-save').value,
+                difficulty: parseInt(document.getElementById('meta-difficulty-save').value) || 2,
+                rules: document.getElementById('meta-rules-save').value.trim()
+            };
+
+            const projects = getAllProjects();
+            projects[name] = {
+                placedTiles: JSON.parse(JSON.stringify(placedTiles)),
+                zoom, panX, panY,
+                timestamp: Date.now(),
+                mapMeta: { ...mapMeta },
+                expansions: {
+                    demons: demonsActive,
+                    dangersMuisca: dangersMuiscaActive,
+                    dragons: dragonsActive,
+                    temples: goldenTemplesActive
+                }
+            };
+            
+            localStorage.setItem('eldorado_saved_projects', JSON.stringify(projects));
+            currentProjectName = name;
+            saveStateToLocal();
+            renderProjectList();
+            closeSaveModal();
+            showCustomNotification('Project opgeslagen!');
+        }
+
+        function loadProject(name) {
+            const projects = getAllProjects();
+            const p = projects[name];
+            if (p) {
+                placedTiles = JSON.parse(JSON.stringify(p.placedTiles));
+                zoom = p.zoom || 0.3;
+                panX = p.panX || 0;
+                panY = p.panY || 0;
+                currentProjectName = name;
+                mapMeta = p.mapMeta
+                    ? { title: name, players: p.mapMeta.players || '2-4', difficulty: p.mapMeta.difficulty || 2, rules: p.mapMeta.rules || '' }
+                    : { title: name, players: '2-4', difficulty: 2, rules: '' };
+                
+                const exps = getProjectExpansions(p);
+                toggleDemons(exps.demons);
+                toggleDangersMuisca(exps.dangersMuisca);
+                toggleDragons(exps.dragons);
+                toggleGoldenTemples(exps.temples);
+                
+                selectedTileId = null;
+                renderCanvas();
+                renderLibrary();
+                updateTransform();
+                
+                history = [JSON.stringify(placedTiles)];
+                historyIndex = 0;
+                updateUndoRedoUI();
+                updateRulesStatusBadge();
+
+                saveStateToLocal();
+                renderProjectList();
+                toggleProjectDrawer();
+                showCustomNotification(`Project "${name}" geladen!`);
+            }
+        }
+
+        function deleteProject(name, e) {
+            e.stopPropagation();
+            
+            showConfirm(
+                'Project verwijderen?',
+                `Weet je zeker dat je het project "${name}" definitief wilt verwijderen? Dit kan niet ongedaan worden gemaakt.`,
+                () => {
+                    const projects = getAllProjects();
+                    delete projects[name];
+                    localStorage.setItem('eldorado_saved_projects', JSON.stringify(projects));
+                    
+                    if (currentProjectName === name) currentProjectName = null;
+                    saveStateToLocal();
+                    renderProjectList();
+                    showCustomNotification('Project verwijderd.');
+                }
+            );
+        }
+
+        window.onload = () => {
+            const loadedFromHash = loadMapFromUrlHash();
+            const hasSession = loadedFromHash ? true : loadStateFromLocal();
+            renderCategoryTabs();
+            renderLibrary();
+            renderProjectList();
             updateHexGridUI();
+            if (!hasSession) {
+                centerCanvas();
+                renderHexGrid();
+            } else {
+                updateTransform();
+                renderCanvas();
+                if (loadedFromHash && placedTiles.length > 0) {
+                    setTimeout(() => fitMapToScreen(true), 120);
+                }
+            }
+
+            history = [JSON.stringify(placedTiles)];
+            historyIndex = 0;
+            updateUndoRedoUI();
+            updateRulesStatusBadge();
+            updateSidebarUI();
+        };
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 768 && !sidebarOpen) {
+                sidebarOpen = true;
+            }
+            updateSidebarUI();
+        });
+
+        function centerCanvas() {
+            const vRect = viewport.getBoundingClientRect();
+            panX = vRect.width / 2;
+            panY = vRect.height / 2;
+            updateTransform();
+        }
+
+        function fitMapToScreen(silent = false) {
+            if (placedTiles.length === 0) {
+                centerCanvas();
+                zoom = 0.3;
+                updateTransform();
+                saveStateToLocal();
+                if (!silent) showCustomNotification('Canvas gecentreerd.');
+                return;
+            }
+
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            placedTiles.forEach(t => {
+                const el = document.querySelector(`[data-id="${t.instanceId}"]`);
+                const w = el ? el.offsetWidth : 200;
+                const h = el ? el.offsetHeight : 200;
+                const cx = t.x + w / 2;
+                const cy = t.y + h / 2;
+                const r = Math.hypot(w, h) / 2;
+                if (cx - r < minX) minX = cx - r;
+                if (cy - r < minY) minY = cy - r;
+                if (cx + r > maxX) maxX = cx + r;
+                if (cy + r > maxY) maxY = cy + r;
+            });
+
+            const mapW = Math.max(100, maxX - minX);
+            const mapH = Math.max(100, maxY - minY);
+            const vRect = viewport.getBoundingClientRect();
+            const padX = Math.min(120, vRect.width * 0.12);
+            const padY = Math.min(160, vRect.height * 0.16);
+
+            const targetZoom = Math.min(
+                (vRect.width - padX) / mapW,
+                (vRect.height - padY) / mapH
+            );
+            zoom = Math.min(Math.max(0.12, targetZoom), 1.5);
+
+            const mapCenterX = (minX + maxX) / 2;
+            const mapCenterY = (minY + maxY) / 2;
+            panX = (vRect.width / 2) - mapCenterX * zoom;
+            panY = (vRect.height / 2) - mapCenterY * zoom;
+
+            updateTransform();
+            saveStateToLocal();
+            if (!silent) showCustomNotification('Kaart gecentreerd in beeld!');
+        }
+
+        function getPartnerName(fileName) {
+            const tempelMatch = fileName.match(/^(6[1-9]|70)([ab])\.gif$/);
+            if (tempelMatch) {
+                const oppositeSide = tempelMatch[2] === 'a' ? 'b' : 'a';
+                return `${tempelMatch[1]}${oppositeSide}.gif`;
+            }
+
+            const idx = tileNames.indexOf(fileName);
+            if (idx === -1) return null;
+            
+            if (idx < 62) {
+                const partnerIdx = (idx % 2 === 0) ? idx + 1 : idx - 1;
+                return tileNames[partnerIdx];
+            }
+            return null;
+        }
+
+        function checkTileStatus(fileName) {
+            const num = parseInt(fileName);
+            
+            if (!isNaN(num) && num >= 45 && num <= 54) {
+                const placedOpenDragons = placedTiles.filter(t => {
+                    const n = parseInt(t.id);
+                    return !isNaN(n) && n >= 45 && n <= 53;
+                });
+                const placedClosedDragons = placedTiles.filter(t => t.id === "54.gif");
+                const totalDragonTilesPlaced = placedOpenDragons.length + placedClosedDragons.length;
+                
+                if (num === 54) {
+                    if (totalDragonTilesPlaced >= 9) {
+                        return 'limit_reached';
+                    }
+                    return 'free'; 
+                } else {
+                    if (placedTiles.some(pt => pt.id === fileName)) {
+                        return 'self';
+                    }
+                    if (totalDragonTilesPlaced >= 9) {
+                        return 'limit_reached';
+                    }
+                    return 'free';
+                }
+            }
+            
+            if (placedTiles.some(pt => pt.id === fileName)) {
+                return 'self';
+            }
+            const partner = getPartnerName(fileName);
+            if (partner && placedTiles.some(pt => pt.id === partner)) {
+                return 'partner';
+            }
+            return 'free';
+        }
+
+        function renderLibrary() {
+            tileLibrary.innerHTML = '';
+            
+            const filteredTiles = tileNames.filter(fileName => getCategoryForTile(fileName) === activeCategory);
+
+            if (activeCategory === 'muisca') {
+                filteredTiles.sort((a, b) => {
+                    const numA = parseInt(a);
+                    const numB = parseInt(b);
+                    const isTopA = !isNaN(numA) && numA >= 29 && numA <= 36;
+                    const isTopB = !isNaN(numB) && numB >= 29 && numB <= 36;
+                    if (isTopA && !isTopB) return -1;
+                    if (!isTopA && isTopB) return 1;
+                    return numA - numB;
+                });
+            }
+
+            filteredTiles.forEach((fileName) => {
+                const status = checkTileStatus(fileName);
+                const container = document.createElement('div');
+                
+                let statusClasses = 'bg-white border-slate-200';
+                let badgeHTML = '';
+                let clickAction = () => addTile(fileName);
+
+                if (activeCategory === 'blokkades' && (fileName === "37.gif" || fileName === "38.gif")) {
+                    if (!demonsActive) {
+                        statusClasses = 'opacity-30 border-slate-200 bg-slate-100 pointer-events-none cursor-not-allowed grayscale';
+                        badgeHTML = `<span class="absolute top-1 right-1 bg-slate-500 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Vereist Demonen</span>`;
+                        clickAction = null;
+                    }
+                }
+
+                if (activeCategory === 'blokkades' && ["55.gif", "56.gif", "57.gif", "58.gif", "59.gif", "60.gif"].includes(fileName)) {
+                    if (!goldenTemplesActive) {
+                        statusClasses = 'opacity-30 border-slate-200 bg-slate-100 pointer-events-none cursor-not-allowed grayscale';
+                        badgeHTML = `<span class="absolute top-1 right-1 bg-slate-500 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Vereist Tempels</span>`;
+                        clickAction = null;
+                    }
+                }
+
+                if (status === 'self' && clickAction) {
+                    statusClasses = 'opacity-40 border-emerald-500 bg-emerald-50/10 pointer-events-none';
+                    badgeHTML = '<span class="absolute top-1 right-1 bg-emerald-600 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Op bord</span>';
+                    clickAction = null;
+                } else if (status === 'partner' && clickAction) {
+                    const partner = getPartnerName(fileName).replace('.gif', '').toUpperCase();
+                    statusClasses = 'opacity-25 border-amber-500 bg-amber-50/5 pointer-events-none grayscale';
+                    badgeHTML = `<span class="absolute top-1 right-1 bg-amber-600 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">KANT ${partner} ACTIEF</span>`;
+                    clickAction = null;
+                } else if (status === 'limit_reached' && clickAction) {
+                    statusClasses = 'opacity-25 border-red-500 bg-red-50/5 pointer-events-none grayscale';
+                    badgeHTML = `<span class="absolute top-1 right-1 bg-red-600 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">LIMIET BEREIKT (9)</span>`;
+                    clickAction = null;
+                }
+
+                container.className = `sidebar-item relative rounded-xl shadow-sm border p-2 cursor-pointer ${statusClasses}`;
+                container.innerHTML = `
+                    ${badgeHTML}
+                    <div class="aspect-square flex items-center justify-center overflow-hidden">
+                        <img src="${tileAssets[fileName]}" class="max-w-full max-h-full object-contain" 
+                             onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\'text-[8px] text-slate-400 font-bold uppercase\'>${fileName.split('.')[0].toUpperCase()}</span>'" 
+                             style="image-rendering: pixelated;">
+                    </div>
+                `;
+                if (clickAction) container.onclick = () => {
+                    clickAction();
+                    if (window.innerWidth < 768) {
+                        sidebarOpen = false;
+                        updateSidebarUI();
+                    }
+                };
+                tileLibrary.appendChild(container);
+            });
+        }
+
+        function addTile(fileName) {
+            const viewRect = viewport.getBoundingClientRect();
+            const centerX = (-panX + (viewRect.width / 2)) / zoom;
+            const centerY = (-panY + (viewRect.height / 2)) / zoom;
+            const snappedPos = snapToHexGrid(centerX, centerY);
+
+            const num = parseInt(fileName);
+            const isBlockade = !isNaN(num) && ((num >= 37 && num <= 44) || (num >= 55 && num <= 60));
+            const isMuisca = !isNaN(num) && num >= 29 && num <= 36;
+            const instId = 'inst_' + Math.random().toString(36).substr(2, 9);
+            
+            placedTiles.push({
+                id: fileName,
+                instanceId: instId,
+                x: snappedPos.x,
+                y: snappedPos.y,
+                rotation: 0,
+                locked: false,
+                isBlockade: isBlockade,
+                isMuisca: isMuisca
+            });
+            selectedTileId = instId;
+            renderCanvas();
+            renderLibrary();
+            saveStateToLocal();
+            pushState(); 
+        }
+
+        viewport.addEventListener('pointerdown', (e) => {
+            if (isCalibratingHex) {
+                e.preventDefault();
+                e.stopPropagation();
+                handleHexCalibrationClick(e);
+                return;
+            }
+            if (activePointers.size > 1) return; 
+            if (e.target === viewport || e.target === wrapper) {
+                let moved = false;
+                const onMove = () => { moved = true; };
+                const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                    if (!moved) {
+                        selectedTileId = null;
+                        renderCanvas();
+                    }
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+            }
+        });
+
+        function moveSelectedToFront() {
+            if (!selectedTileId) return;
+            const idx = placedTiles.findIndex(t => t.instanceId === selectedTileId);
+            if (idx === -1 || idx === placedTiles.length - 1) return;
+            const [tile] = placedTiles.splice(idx, 1);
+            placedTiles.push(tile);
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+        }
+
+        function moveSelectedToBack() {
+            if (!selectedTileId) return;
+            const idx = placedTiles.findIndex(t => t.instanceId === selectedTileId);
+            if (idx === -1 || idx === 0) return;
+            const [tile] = placedTiles.splice(idx, 1);
+            placedTiles.unshift(tile);
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+        }
+
+        function moveSelectedUp() {
+            if (!selectedTileId) return;
+            const idx = placedTiles.findIndex(t => t.instanceId === selectedTileId);
+            if (idx === -1 || idx === placedTiles.length - 1) return;
+            const temp = placedTiles[idx];
+            placedTiles[idx] = placedTiles[idx + 1];
+            placedTiles[idx + 1] = temp;
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+        }
+
+        function moveSelectedDown() {
+            if (!selectedTileId) return;
+            const idx = placedTiles.findIndex(t => t.instanceId === selectedTileId);
+            if (idx === -1 || idx === 0) return;
+            const temp = placedTiles[idx];
+            placedTiles[idx] = placedTiles[idx - 1];
+            placedTiles[idx - 1] = temp;
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+        }
+
+        function flipTile(id, e) {
+            if (e) { e.preventDefault(); e.stopPropagation(); }
+            if (!id) return;
+            const t = placedTiles.find(x => x.instanceId === id);
+            if (!t) return;
+            if (t.locked) {
+                showCustomNotification('Ontgrendel de tegel eerst om hem om te draaien.', true);
+                return;
+            }
+            const partner = getPartnerName(t.id);
+            if (!partner) {
+                showCustomNotification('Deze tegel heeft geen andere kant.', true);
+                return;
+            }
+            const alreadyPlaced = placedTiles.some(x => x.instanceId !== id && x.id === partner);
+            if (alreadyPlaced && partner !== '54.gif') {
+                showCustomNotification(`Kant ${partner.replace('.gif', '').toUpperCase()} ligt al op het bord!`, true);
+                return;
+            }
+            t.id = partner;
+            renderCanvas();
+            renderLibrary();
+            saveStateToLocal();
+            pushState();
+            showCustomNotification(`Omgedraaid naar ${partner.replace('.gif', '').toUpperCase()}`);
+        }
+
+        function toggleTileLock(id, e) {
+            if (e) { e.preventDefault(); e.stopPropagation(); }
+            if (!id) return;
+            const t = placedTiles.find(x => x.instanceId === id);
+            if (!t) return;
+            t.locked = !t.locked;
+            renderCanvas();
+            saveStateToLocal();
+            pushState();
+            showCustomNotification(t.locked ? '🔒 Tegel vergrendeld' : '🔓 Tegel ontgrendeld');
+        }
+
+        function syncSelectionOverlayPosition() {
+            const overlay = document.getElementById('selection-overlay');
+            if (!overlay || !selectedTileId) return;
+            const tile = placedTiles.find(t => t.instanceId === selectedTileId);
+            const tileEl = document.querySelector(`.tile-placed[data-id="${selectedTileId}"]`);
+            if (!tile || !tileEl) return;
+            overlay.style.left = `${tile.x}px`;
+            overlay.style.top = `${tile.y}px`;
+            overlay.style.width = `${tileEl.offsetWidth}px`;
+            overlay.style.height = `${tileEl.offsetHeight}px`;
+            overlay.style.transform = `rotate(${tile.rotation}deg)`;
+        }
+
+        function renderSelectionOverlay() {
+            const existingOverlay = document.getElementById('selection-overlay');
+            if (existingOverlay) existingOverlay.remove();
+
+            if (!selectedTileId) return;
+            const tile = placedTiles.find(t => t.instanceId === selectedTileId);
+            const tileEl = document.querySelector(`.tile-placed[data-id="${selectedTileId}"]`);
+            if (!tile || !tileEl) return;
+
+            const hasPartner = !!getPartnerName(tile.id);
+            const overlay = document.createElement('div');
+            overlay.id = 'selection-overlay';
+            overlay.className = tile.locked ? 'is-locked' : '';
+            overlay.style.left = `${tile.x}px`;
+            overlay.style.top = `${tile.y}px`;
+            overlay.style.width = `${tileEl.offsetWidth}px`;
+            overlay.style.height = `${tileEl.offsetHeight}px`;
+            overlay.style.transform = `rotate(${tile.rotation}deg)`;
+
+            overlay.innerHTML = `
+                <button class="control-btn btn-rotate" onpointerdown="event.stopPropagation()" onclick="rotateTile('${tile.instanceId}', event)" title="Draai 60° (R)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                </button>
+                <button class="control-btn btn-delete" onpointerdown="event.stopPropagation()" onclick="removeTile('${tile.instanceId}', event)" title="Verwijder tegel (Delete)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                </button>
+                ${hasPartner ? `
+                <button class="control-btn btn-flip" onpointerdown="event.stopPropagation()" onclick="flipTile('${tile.instanceId}', event)" title="Draai tegel om naar andere kant (F)">
+                    A↔B
+                </button>` : ''}
+                <button class="control-btn btn-lock ${tile.locked ? 'locked' : ''}" onpointerdown="event.stopPropagation()" onclick="toggleTileLock('${tile.instanceId}', event)" title="${tile.locked ? 'Ontgrendel tegel (L)' : 'Vergrendel tegel (L)'}">
+                    ${tile.locked
+                        ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+                        : '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>'
+                    }
+                </button>
+            `;
+            wrapper.appendChild(overlay);
+        }
+
+        function renderCanvas() {
+            wrapper.innerHTML = '';
             renderHexGrid();
+            placedTiles.forEach((tile, idx) => {
+                const isSelected = tile.instanceId === selectedTileId;
+                const el = document.createElement('div');
+                el.className = `tile-placed ${isSelected ? 'is-selected' : ''} ${tile.locked ? 'is-locked' : ''}`;
+                el.style.left = `${tile.x}px`;
+                el.style.top = `${tile.y}px`;
+                el.style.transform = `rotate(${tile.rotation}deg)`;
+                
+                const zIndex = getTileZIndexBase(tile.id) + idx;
+                el.style.zIndex = zIndex;
+                
+                el.dataset.id = tile.instanceId;
+                el.innerHTML = `
+                    <img src="${tileAssets[tile.id]}" draggable="false" style="pointer-events: none;">
+                    ${tile.locked ? `
+                    <div class="lock-badge" title="Vergrendeld">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>` : ''}
+                `;
+
+                const imgEl = el.querySelector('img');
+                if (imgEl) {
+                    imgEl.onload = () => {
+                        if (tile.instanceId === selectedTileId) {
+                            syncSelectionOverlayPosition();
+                        }
+                    };
+                }
+                
+                el.onpointerdown = (e) => {
+                    if (activePointers.size > 1) {
+                        cancelDragAndPan();
+                        return;
+                    }
+                    if (e.button === 2) return;
+                    
+                    const isAlreadySelected = (tile.instanceId === selectedTileId);
+                    
+                    if (isAlreadySelected && !tile.locked) {
+                        startDrag(e, tile.instanceId);
+                    } else {
+                        hasPagedOrDragged = false;
+                        
+                        const handlePointerUp = (upEvent) => {
+                            window.removeEventListener('pointerup', handlePointerUp);
+                            if (!hasPagedOrDragged && !isAlreadySelected) {
+                                selectedTileId = tile.instanceId;
+                                renderCanvas();
+                            }
+                        };
+                        window.addEventListener('pointerup', handlePointerUp);
+                    }
+                };
+                
+                wrapper.appendChild(el);
+            });
+
+            renderSelectionOverlay();
+
+            const layerWrapper = document.getElementById('layer-controls-wrapper');
+            const selectedTile = placedTiles.find(t => t.instanceId === selectedTileId);
+            if (selectedTile) {
+                if (layerWrapper) layerWrapper.classList.remove('hidden');
+                const flipBarBtn = document.getElementById('btn-flip-bar');
+                const lockBarBtn = document.getElementById('btn-lock-bar');
+                if (flipBarBtn) {
+                    if (getPartnerName(selectedTile.id) && !selectedTile.locked) {
+                        flipBarBtn.classList.remove('hidden');
+                    } else {
+                        flipBarBtn.classList.add('hidden');
+                    }
+                }
+                if (lockBarBtn) {
+                    lockBarBtn.textContent = selectedTile.locked ? '🔒' : '🔓';
+                    lockBarBtn.className = selectedTile.locked
+                        ? 'bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-black uppercase tracking-wider px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-lg transition-all'
+                        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold uppercase tracking-wider px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-lg transition-all';
+                }
+            } else {
+                if (layerWrapper) layerWrapper.classList.add('hidden');
+            }
+        }
+
+        function rotateTile(id, e) {
+            if(e) { e.preventDefault(); e.stopPropagation(); }
+            const t = placedTiles.find(x => x.instanceId === id);
+            if (t) {
+                if (t.locked) {
+                    showCustomNotification('Ontgrendel de tegel eerst om te draaien.', true);
+                    return;
+                }
+                t.rotation = (t.rotation + 60) % 360; 
+                renderCanvas(); 
+                saveStateToLocal();
+                pushState();
+            }
+        }
+
+        function removeTile(id, e) {
+            if(e) { e.preventDefault(); e.stopPropagation(); }
+            placedTiles = placedTiles.filter(x => x.instanceId !== id);
+            if (selectedTileId === id) selectedTileId = null;
+            renderCanvas();
+            renderLibrary();
+            saveStateToLocal();
+            pushState();
+        }
+
+        function updateTransform() {
+            wrapper.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+            zoomDisplay.textContent = `${Math.round(zoom * 100)}%`;
+        }
+
+        function adjustZoom(delta, cx, cy) {
+            const oldZoom = zoom;
+            zoom = Math.min(Math.max(0.1, zoom + delta), 4.0);
+            const r = viewport.getBoundingClientRect();
+            const mx = cx !== undefined ? cx - r.left : r.width / 2;
+            const my = cy !== undefined ? cy - r.top : r.height / 2;
+            panX = mx - (mx - panX) * (zoom / oldZoom);
+            panY = my - (my - panY) * (zoom / oldZoom);
+            updateTransform();
             saveStateToLocal();
         }
-// ... existing code ... -->
+
+        function startDrag(e, id) {
+            if (activePointers.size > 1) return;
+            const target = placedTiles.find(x => x.instanceId === id);
+            if (!target || target.locked) return;
+
+            isDraggingTile = true;
+            dragTarget = target;
+            const el = document.querySelector(`[data-id="${id}"]`);
+            if (!el) return;
+            
+            const startX = dragTarget.x;
+            const startY = dragTarget.y;
+
+            const vrStart = viewport.getBoundingClientRect();
+            const pointerWorldX = (e.clientX - vrStart.left - panX) / zoom;
+            const pointerWorldY = (e.clientY - vrStart.top - panY) / zoom;
+            dragOffset.x = pointerWorldX - dragTarget.x;
+            dragOffset.y = pointerWorldY - dragTarget.y;
+            el.classList.add('tile-active');
+            
+            const move = (me) => {
+                if (activePointers.size > 1) { 
+                    cancelDragAndPan(); 
+                    return; 
+                } 
+                const vr = viewport.getBoundingClientRect();
+                let targetX = (me.clientX - vr.left - panX) / zoom - dragOffset.x;
+                let targetY = (me.clientY - vr.top - panY) / zoom - dragOffset.y;
+
+                const snapped = snapToHexGrid(targetX, targetY);
+                dragTarget.x = snapped.x;
+                dragTarget.y = snapped.y;
+                
+                el.style.left = `${dragTarget.x}px`;
+                el.style.top = `${dragTarget.y}px`;
+                syncSelectionOverlayPosition();
+                hasPagedOrDragged = true; 
+            };
+            
+            const up = () => {
+                isDraggingTile = false;
+                el.classList.remove('tile-active');
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                
+                if (dragTarget.x !== startX || dragTarget.y !== startY) {
+                    saveStateToLocal();
+                    pushState();
+                }
+            };
+            
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+        }
+
+        let isSpace = false;
+        window.onkeydown = (e) => {
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+            if (e.code === 'Space') isSpace = true;
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redo();
+                else undo();
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                redo();
+                return;
+            }
+
+            if (e.key === 'Escape') {
+                if (isCalibratingHex) {
+                    cancelHexCalibration();
+                    showCustomNotification('Opmeten geannuleerd.');
+                } else if (selectedTileId) {
+                    selectedTileId = null;
+                    renderCanvas();
+                }
+                return;
+            }
+
+            if (!selectedTileId) return;
+            const selTile = placedTiles.find(t => t.instanceId === selectedTileId);
+            if (!selTile) return;
+
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                removeTile(selectedTileId);
+            } else if (e.key.toLowerCase() === 'r') {
+                e.preventDefault();
+                rotateTile(selectedTileId);
+            } else if (e.key.toLowerCase() === 'f') {
+                e.preventDefault();
+                flipTile(selectedTileId);
+            } else if (e.key.toLowerCase() === 'l') {
+                e.preventDefault();
+                toggleTileLock(selectedTileId);
+            } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+                if (selTile.locked) {
+                    showCustomNotification('Tegel is vergrendeld (druk op L om te ontgrendelen).', true);
+                    return;
+                }
+                const step = e.shiftKey ? 10 : 1;
+                if (e.key === 'ArrowUp') selTile.y -= step;
+                if (e.key === 'ArrowDown') selTile.y += step;
+                if (e.key === 'ArrowLeft') selTile.x -= step;
+                if (e.key === 'ArrowRight') selTile.x += step;
+
+                const el = document.querySelector(`[data-id="${selectedTileId}"]`);
+                if (el) {
+                    el.style.left = `${selTile.x}px`;
+                    el.style.top = `${selTile.y}px`;
+                }
+                syncSelectionOverlayPosition();
+                saveStateToLocal();
+                clearTimeout(nudgeHistoryTimer);
+                nudgeHistoryTimer = setTimeout(() => pushState(), 400);
+            }
+        };
+        window.onkeyup = (e) => { if (e.code === 'Space') isSpace = false; };
+
+        viewport.addEventListener('pointerdown', (e) => {
+            if (isCalibratingHex) return;
+            if (activePointers.size > 1) return; 
+            
+            const tileEl = e.target.closest('.tile-placed');
+            const clickedTileObj = tileEl ? placedTiles.find(t => t.instanceId === tileEl.dataset.id) : null;
+            const isDraggableSelectedTile = tileEl && (tileEl.dataset.id === selectedTileId) && !(clickedTileObj && clickedTileObj.locked);
+            const isBackground = (e.target === viewport || e.target === wrapper || (tileEl && !isDraggableSelectedTile));
+            
+            const isMiddleClick = (e.button === 1);
+            const isSpacePan = (e.button === 0 && isSpace);
+            const isTouchPan = (e.pointerType === 'touch' && isBackground);
+            const isMouseBackgroundPan = (e.button === 0 && isBackground);
+
+            if (isMiddleClick || isSpacePan || isTouchPan || isMouseBackgroundPan) {
+                isPanning = true; 
+                startPan = { x: e.clientX - panX, y: e.clientY - panY };
+                viewport.classList.add('panning');
+                
+                const move = (me) => { 
+                    if (activePointers.size > 1) { 
+                        cancelDragAndPan(); 
+                        return; 
+                    } 
+                    panX = me.clientX - startPan.x; 
+                    panY = me.clientY - startPan.y; 
+                    updateTransform(); 
+                    hasPagedOrDragged = true; 
+                };
+                
+                const up = () => { 
+                    isPanning = false; 
+                    viewport.classList.remove('panning'); 
+                    window.removeEventListener('pointermove', move); 
+                    window.removeEventListener('pointerup', up); 
+                    saveStateToLocal();
+                };
+                
+                window.addEventListener('pointermove', move);
+                window.addEventListener('pointerup', up);
+            }
+        });
+
+        viewport.onwheel = (e) => { 
+            e.preventDefault(); 
+            adjustZoom(e.deltaY > 0 ? -0.1 : 0.1, e.clientX, e.clientY); 
+        };
+
+        function resetCanvas() {
+            showConfirm(
+                'Nieuw canvas openen?',
+                'Onopgeslagen wijzigingen in het huidige project gaan verloren. Weet je zeker dat je opnieuw wilt beginnen met een schoon canvas?',
+                () => {
+                    placedTiles = []; 
+                    selectedTileId = null; 
+                    currentProjectName = null;
+                    mapMeta = { title: '', players: '2-4', difficulty: 2, rules: '' };
+                    renderCanvas(); 
+                    renderLibrary(); 
+                    centerCanvas();
+                    renderProjectList();
+                    saveStateToLocal();
+                    pushState();
+                    showCustomNotification('Nieuw canvas geopend!');
+                }
+            );
+        }
+        
+        document.getElementById('btn-save').onclick = () => {
+            if (placedTiles.length === 0) return;
+            const oldSelected = selectedTileId;
+            selectedTileId = null;
+            renderCanvas();
+
+            const includeLegend = document.getElementById('export-legend-toggle')?.checked;
+
+            setTimeout(() => {
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                placedTiles.forEach(t => {
+                    const el = document.querySelector(`[data-id="${t.instanceId}"]`);
+                    const w = el ? el.offsetWidth : 100;
+                    const h = el ? el.offsetHeight : 100;
+                    const diagonal = Math.sqrt(w*w + h*h);
+                    if (t.x - diagonal/2 < minX) minX = t.x - diagonal/2;
+                    if (t.y - diagonal/2 < minY) minY = t.y - diagonal/2;
+                    if (t.x + w + diagonal/2 > maxX) maxX = t.x + w + diagonal/2;
+                    if (t.y + h + diagonal/2 > maxY) maxY = t.y + h + diagonal/2;
+                });
+
+                const padding = 60;
+                const headerHeight = includeLegend ? 160 : 0;
+                const footerHeight = includeLegend ? 130 : 0;
+                const finalW = Math.max(820, (maxX - minX) + (padding * 2));
+                const offsetX = (finalW - ((maxX - minX) + padding * 2)) / 2;
+                const finalH = (maxY - minY) + (padding * 2) + headerHeight + footerHeight;
+
+                staging.innerHTML = '';
+                staging.style.width = finalW + 'px';
+                staging.style.height = finalH + 'px';
+                staging.style.backgroundColor = '#ffffff'; 
+
+                if (includeLegend) {
+                    const mData = generateManifestData();
+                    const titleText = mapMeta.title || currentProjectName || 'El Dorado Expeditie';
+                    const starsText = '★'.repeat(mapMeta.difficulty || 2) + '☆'.repeat(3 - (mapMeta.difficulty || 2));
+
+                    const headerDiv = document.createElement('div');
+                    headerDiv.style.cssText = 'position:absolute; top:0; left:0; right:0; height:150px; background:#0f172a; color:#ffffff; padding:28px 44px; display:flex; align-items:center; justify-content:space-between; box-sizing:border-box;';
+                    headerDiv.innerHTML = `
+                        <div>
+                            <div style="font-size:12px; font-weight:900; letter-spacing:0.15em; color:#60a5fa; text-transform:uppercase; margin-bottom:4px;">De Zoektocht naar El Dorado</div>
+                            <div style="font-size:32px; font-weight:900; letter-spacing:-0.02em;">${titleText}</div>
+                            ${mapMeta.rules ? `<div style="font-size:14px; color:#cbd5e1; margin-top:4px;">Regels: ${mapMeta.rules}</div>` : ''}
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:16px; font-weight:900; color:#f8fafc;">${mapMeta.players || '2-4'} Spelers</div>
+                            <div style="font-size:20px; color:#fbbf24; margin-top:4px; letter-spacing:2px;">${starsText}</div>
+                        </div>
+                    `;
+                    staging.appendChild(headerDiv);
+
+                    const footerDiv = document.createElement('div');
+                    footerDiv.style.cssText = `position:absolute; bottom:0; left:0; right:0; height:120px; background:#f8fafc; border-top:2px solid #e2e8f0; color:#1e293b; padding:20px 44px; display:flex; flex-direction:column; justify-content:center; gap:6px; box-sizing:border-box; font-size:14px;`;
+                    footerDiv.innerHTML = `
+                        <div><strong>Benodigde Dozen:</strong> ${mData.boxes.join(' • ')}</div>
+                        <div><strong>Grote Tegels:</strong> ${mData.tegels.length > 0 ? mData.tegels.join(', ') : 'Geen'}</div>
+                        <div><strong>Blokkades:</strong> ${mData.blokkades.length > 0 ? mData.blokkades.join(', ') : 'Geen'}</div>
+                    `;
+                    staging.appendChild(footerDiv);
+                }
+
+                const sortedTilesForExport = [...placedTiles].sort((a, b) => {
+                    const getZ = (t) => {
+                        const originalIdx = placedTiles.indexOf(t);
+                        return getTileZIndexBase(t.id) + originalIdx;
+                    };
+                    return getZ(a) - getZ(b);
+                });
+
+                sortedTilesForExport.forEach(t => {
+                    const el = document.querySelector(`[data-id="${t.instanceId}"]`);
+                    const w = el ? el.offsetWidth : 100;
+                    const h = el ? el.offsetHeight : 100;
+
+                    const clone = document.createElement('div');
+                    clone.style.position = 'absolute';
+                    clone.style.left = (t.x - minX + padding + offsetX) + 'px';
+                    clone.style.top = (t.y - minY + padding + headerHeight) + 'px';
+                    clone.style.transform = `rotate(${t.rotation}deg)`;
+                    clone.style.imageRendering = 'pixelated';
+                    clone.style.width = w + 'px';
+                    clone.style.height = h + 'px';
+                    const img = document.createElement('img');
+                    img.src = tileAssets[t.id];
+                    img.style.display = 'block';
+                    img.style.width = w + 'px';
+                    img.style.height = h + 'px';
+                    clone.appendChild(img);
+                    staging.appendChild(clone);
+                });
+
+                html2canvas(staging, {
+                    backgroundColor: '#ffffff', 
+                    scale: 2,
+                    useCORS: true,
+                    logging: false
+                }).then(c => {
+                    const l = document.createElement('a'); 
+                    const slug = (mapMeta.title || currentProjectName || 'tegel-export').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                    l.download = `${slug}-${Date.now()}.jpg`; 
+                    l.href = c.toDataURL('image/jpeg', 0.95); 
+                    l.click();
+                    selectedTileId = oldSelected;
+                    renderCanvas();
+                });
+            }, 100);
+        };
+    </script>
+</body>
+</html>
