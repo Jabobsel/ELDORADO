@@ -54,21 +54,26 @@
             display: block;
         }
 
-        .tile-placed.is-selected {
-            border-color: rgba(59, 130, 246, 0.8);
-            filter: drop-shadow(0 0 15px rgba(59, 130, 246, 0.4));
-        }
-
-        .tile-placed.is-locked.is-selected {
-            border-color: rgba(245, 158, 11, 0.9);
-            border-style: dashed;
-            filter: drop-shadow(0 0 15px rgba(245, 158, 11, 0.35));
-        }
-
-        .tile-placed .control-btn {
-            display: none;
+        #selection-overlay {
             position: absolute;
-            z-index: 520;
+            z-index: 60000;
+            pointer-events: none;
+            border: 2px solid rgba(59, 130, 246, 0.85);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.35);
+            box-sizing: border-box;
+        }
+
+        #selection-overlay.is-locked {
+            border-color: rgba(245, 158, 11, 0.95);
+            border-style: dashed;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
+        }
+
+        #selection-overlay .control-btn {
+            display: flex;
+            position: absolute;
+            pointer-events: auto;
+            cursor: pointer;
             color: white;
             border-radius: 50%;
             align-items: center;
@@ -76,12 +81,8 @@
             transition: all 0.1s ease;
         }
 
-        .tile-placed.is-selected .control-btn {
-            display: flex;
-        }
-
-        .tile-placed.is-locked .btn-rotate,
-        .tile-placed.is-locked .btn-flip {
+        #selection-overlay.is-locked .btn-rotate,
+        #selection-overlay.is-locked .btn-flip {
             display: none !important;
         }
 
@@ -490,7 +491,7 @@
                     </label>
                 </div>
                 <div class="flex items-center justify-between bg-slate-800/70 px-2 py-1 rounded-lg">
-                    <span class="text-[9px] font-black text-slate-200 uppercase tracking-tight">⚠️ Gevaren</span>
+                    <span class="text-[9px] font-black text-slate-200 uppercase tracking-tight">🏺 Muisca</span>
                     <label class="switch-sm">
                         <input type="checkbox" id="dangers-muisca-toggle-mobile" onchange="toggleDangersMuisca(this.checked)">
                         <span class="slider-sm"></span>
@@ -547,9 +548,9 @@
                     </label>
                 </div>
 
-                <!-- Toggle Gevaren & Muisca -->
+                <!-- Toggle Muisca -->
                 <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">⚠️ Gevaren & 🏺 Muisca</span>
+                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">🏺 Muisca</span>
                     <label class="switch scale-75">
                         <input type="checkbox" id="dangers-muisca-toggle-desktop" onchange="toggleDangersMuisca(this.checked)">
                         <span class="slider"></span>
@@ -710,7 +711,6 @@
         const categories = [
             { id: 'basisspel', label: '🗺️ Basis' },
             { id: 'demonen', label: '😈 Demonen' },
-            { id: 'gevaren', label: '⚠️ Gevaren' },
             { id: 'muisca', label: '🏺 Muisca' },
             { id: 'draken', label: '🐉 Draken' },
             { id: 'tempels', label: '🏛️ Tempels' },
@@ -760,8 +760,7 @@
                 return 'basisspel';
             } else {
                 if (num === 1 || num === 2) return 'basisspel';
-                if (num >= 3 && num <= 28) return 'gevaren';
-                if (num >= 29 && num <= 36) return 'muisca';
+                if (num >= 3 && num <= 36) return 'muisca';
                 if (num >= 37 && num <= 44) return 'blokkades';
                 if (num >= 45 && num <= 54) return 'draken';
                 if (num >= 55 && num <= 60) return 'blokkades';
@@ -776,13 +775,13 @@
             if (!isNaN(num)) {
                 if (num >= 67 && num <= 70) return 0;    // Achtergrond tegels Gouden Tempels
                 if (num >= 61 && num <= 66) return 4500; // Voorgrond tegels Gouden Tempels
+                if (num >= 3 && num <= 28) return 1000;  // Gevaren terreintegels
+                if (num >= 29 && num <= 36) return 4000; // Muisca tegels bovenop
             }
             const cat = getCategoryForTile(fileName);
             if (cat === 'basisspel' || cat === 'demonen') return 0;
-            if (cat === 'gevaren') return 1000;
             if (cat === 'draken') return 2000;
             if (cat === 'blokkades') return 3000;
-            if (cat === 'muisca') return 4000;
             return 0;
         }
 
@@ -799,7 +798,7 @@
                     const cat = getCategoryForTile(tile.id);
                     if (cat === 'demonen' || num === 37 || num === 38) {
                         demons = true;
-                    } else if (cat === 'gevaren' || cat === 'muisca') {
+                    } else if (cat === 'muisca') {
                         dangersMuisca = true;
                     } else if (cat === 'draken') {
                         dragons = true;
@@ -821,7 +820,7 @@
                 list.push({ id: 'demonen', label: '😈 Hexen & Demonen', badgeClass: 'bg-purple-100 text-purple-800', bg: '#f3e8ff', color: '#6b21a8' });
             }
             if (exps.dangersMuisca) {
-                list.push({ id: 'gevaren', label: '⚠️ Gevaren & 🏺 Muisca', badgeClass: 'bg-amber-100 text-amber-800', bg: '#fef3c7', color: '#92400e' });
+                list.push({ id: 'muisca', label: '🏺 Muisca', badgeClass: 'bg-amber-100 text-amber-800', bg: '#fef3c7', color: '#92400e' });
             }
             if (exps.dragons) {
                 list.push({ id: 'draken', label: '🐉 Dragons & Treasures', badgeClass: 'bg-emerald-100 text-emerald-800', bg: '#d1fae5', color: '#065f46' });
@@ -973,7 +972,7 @@
             const visibleCategories = categories.filter(cat => {
                 if (cat.id === 'basisspel' || cat.id === 'blokkades') return true;
                 if (cat.id === 'demonen') return demonsActive;
-                if (cat.id === 'gevaren' || cat.id === 'muisca') return dangersMuiscaActive;
+                if (cat.id === 'muisca') return dangersMuiscaActive;
                 if (cat.id === 'draken') return dragonsActive;
                 if (cat.id === 'tempels') return goldenTemplesActive;
                 return false;
@@ -1497,7 +1496,7 @@
                     styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-purple-100 text-purple-800'}">😈 Demons</span> `;
                 }
                 if (exps.dangersMuisca) {
-                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-amber-100 text-amber-800'}">⚠️ Gevaren</span> `;
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-amber-100 text-amber-800'}">🏺 Muisca</span> `;
                 }
                 if (exps.dragons) {
                     styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-emerald-100 text-emerald-800'}">🐉 Dragons</span> `;
@@ -1768,7 +1767,17 @@
         function renderLibrary() {
             tileLibrary.innerHTML = '';
             
-            const filteredTiles = tileNames.filter(fileName => getCategoryForTile(fileName) === activeCategory);
+            let filteredTiles = tileNames.filter(fileName => getCategoryForTile(fileName) === activeCategory);
+            if (activeCategory === 'muisca') {
+                filteredTiles.sort((a, b) => {
+                    const numA = parseInt(a);
+                    const numB = parseInt(b);
+                    const isMuiscaA = numA >= 29 && numA <= 36 ? 0 : 1;
+                    const isMuiscaB = numB >= 29 && numB <= 36 ? 0 : 1;
+                    if (isMuiscaA !== isMuiscaB) return isMuiscaA - isMuiscaB;
+                    return numA - numB;
+                });
+            }
 
             filteredTiles.forEach((fileName) => {
                 const status = checkTileStatus(fileName);
@@ -1926,7 +1935,6 @@
             placedTiles.forEach((tile, idx) => {
                 const isSelected = tile.instanceId === selectedTileId;
                 const isLocked = !!tile.locked;
-                const partner = getPartnerName(tile.id);
 
                 const el = document.createElement('div');
                 el.className = `tile-placed ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}`;
@@ -1939,32 +1947,26 @@
                 
                 el.dataset.id = tile.instanceId;
 
-                const flipBtnHTML = partner ? `
-                    <button class="control-btn btn-flip" onpointerdown="event.stopPropagation()" onclick="flipTile('${tile.instanceId}', event)" title="Draai om naar ${partner.replace('.gif', '')} (F)">
-                        A↔B
-                    </button>
-                ` : '';
-
                 const lockIconSVG = isLocked
                     ? `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`
                     : `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
 
-                const lockBadgeHTML = isLocked ? `<div class="lock-badge" title="Vergrendeld">${lockIconSVG}</div>` : '';
+                if (isLocked) {
+                    const lockBadge = document.createElement('div');
+                    lockBadge.className = 'lock-badge';
+                    lockBadge.title = 'Vergrendeld';
+                    lockBadge.innerHTML = lockIconSVG;
+                    el.appendChild(lockBadge);
+                }
 
-                el.innerHTML = `
-                    <img src="${tileAssets[tile.id]}" draggable="false" style="pointer-events: none;">
-                    ${lockBadgeHTML}
-                    <button class="control-btn btn-rotate" onpointerdown="event.stopPropagation()" onclick="rotateTile('${tile.instanceId}', event)" title="Draai 60° (R)">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                    </button>
-                    <button class="control-btn btn-delete" onpointerdown="event.stopPropagation()" onclick="removeTile('${tile.instanceId}', event)" title="Verwijder tegel">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
-                    </button>
-                    ${flipBtnHTML}
-                    <button class="control-btn btn-lock ${isLocked ? 'locked' : ''}" onpointerdown="event.stopPropagation()" onclick="toggleTileLock('${tile.instanceId}', event)" title="${isLocked ? 'Ontgrendel tegel (L)' : 'Vergrendel tegel (L)'}">
-                        ${lockIconSVG}
-                    </button>
-                `;
+                const img = document.createElement('img');
+                img.src = tileAssets[tile.id];
+                img.draggable = false;
+                img.style.pointerEvents = 'none';
+                if (isSelected) {
+                    img.onload = () => updateSelectionOverlay();
+                }
+                el.appendChild(img);
                 
                 el.onpointerdown = (e) => {
                     if (activePointers.size > 1) {
@@ -1994,6 +1996,9 @@
                 wrapper.appendChild(el);
             });
 
+            // Zwevende selectielaag tekenen boven alle andere tegels
+            updateSelectionOverlay();
+
             // Dynamische weergave van de Diepteregeling & Snelacties in de balk onderin
             const layerWrapper = document.getElementById('layer-controls-wrapper');
             const flipBarBtn = document.getElementById('btn-flip-bar');
@@ -2021,6 +2026,54 @@
             } else {
                 if (layerWrapper) layerWrapper.classList.add('hidden');
             }
+        }
+
+        function updateSelectionOverlay() {
+            const existing = document.getElementById('selection-overlay');
+            if (existing) existing.remove();
+
+            if (!selectedTileId) return;
+            const tile = placedTiles.find(t => t.instanceId === selectedTileId);
+            const el = wrapper.querySelector(`[data-id="${selectedTileId}"]`);
+            if (!tile || !el) return;
+
+            const isLocked = !!tile.locked;
+            const partner = getPartnerName(tile.id);
+
+            const overlay = document.createElement('div');
+            overlay.id = 'selection-overlay';
+            if (isLocked) overlay.classList.add('is-locked');
+
+            overlay.style.left = `${tile.x}px`;
+            overlay.style.top = `${tile.y}px`;
+            overlay.style.width = `${el.offsetWidth}px`;
+            overlay.style.height = `${el.offsetHeight}px`;
+            overlay.style.transform = `rotate(${tile.rotation}deg)`;
+
+            const flipBtnHTML = partner ? `
+                <button class="control-btn btn-flip" onpointerdown="event.stopPropagation()" onclick="flipTile('${tile.instanceId}', event)" title="Draai om naar ${partner.replace('.gif', '')} (F)">
+                    A↔B
+                </button>
+            ` : '';
+
+            const lockIconSVG = isLocked
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
+
+            overlay.innerHTML = `
+                <button class="control-btn btn-rotate" onpointerdown="event.stopPropagation()" onclick="rotateTile('${tile.instanceId}', event)" title="Draai 60° (R)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                </button>
+                <button class="control-btn btn-delete" onpointerdown="event.stopPropagation()" onclick="removeTile('${tile.instanceId}', event)" title="Verwijder tegel">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                </button>
+                ${flipBtnHTML}
+                <button class="control-btn btn-lock ${isLocked ? 'locked' : ''}" onpointerdown="event.stopPropagation()" onclick="toggleTileLock('${tile.instanceId}', event)" title="${isLocked ? 'Ontgrendel tegel (L)' : 'Vergrendel tegel (L)'}">
+                    ${lockIconSVG}
+                </button>
+            `;
+
+            wrapper.appendChild(overlay);
         }
 
         function rotateTile(id, e) {
@@ -2126,6 +2179,11 @@
                 
                 el.style.left = `${dragTarget.x}px`;
                 el.style.top = `${dragTarget.y}px`;
+                const overlay = document.getElementById('selection-overlay');
+                if (overlay) {
+                    overlay.style.left = `${dragTarget.x}px`;
+                    overlay.style.top = `${dragTarget.y}px`;
+                }
                 hasPagedOrDragged = true; 
             };
             
@@ -2210,6 +2268,11 @@
                 if (el) {
                     el.style.left = `${selTile.x}px`;
                     el.style.top = `${selTile.y}px`;
+                }
+                const overlay = document.getElementById('selection-overlay');
+                if (overlay) {
+                    overlay.style.left = `${selTile.x}px`;
+                    overlay.style.top = `${selTile.y}px`;
                 }
                 saveStateToLocal();
                 clearTimeout(nudgeHistoryTimer);
