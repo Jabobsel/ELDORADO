@@ -363,7 +363,7 @@
         <!-- Mobiele sluitbalk bovenaan bibliotheek inclusief Uitbreidingen en Sluitknop (X) -->
         <div class="p-2 border-b border-slate-200 flex items-center justify-between md:hidden bg-slate-900 text-white shadow-md gap-1 shrink-0">
             <!-- Mobiele Uitbreidingen Toggles direct in de header bar -->
-            <div class="flex items-center justify-between flex-1 gap-1">
+            <div class="flex items-center justify-between flex-wrap flex-1 gap-x-2 gap-y-1">
                 <div class="flex items-center gap-1 shrink-0">
                     <span class="text-[9px] font-black text-slate-300 uppercase tracking-tight">😈 Demons</span>
                     <label class="switch-sm">
@@ -382,6 +382,13 @@
                     <span class="text-[9px] font-black text-slate-300 uppercase tracking-tight">🐉 Dragons</span>
                     <label class="switch-sm">
                         <input type="checkbox" id="dragons-toggle-mobile" onchange="toggleDragons(this.checked)">
+                        <span class="slider-sm"></span>
+                    </label>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 border-l border-slate-800 pl-1.5">
+                    <span class="text-[9px] font-black text-slate-300 uppercase tracking-tight">🏛️ Tempels</span>
+                    <label class="switch-sm">
+                        <input type="checkbox" id="temples-toggle-mobile" onchange="toggleGoldenTemples(this.checked)">
                         <span class="slider-sm"></span>
                     </label>
                 </div>
@@ -436,6 +443,15 @@
                     <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">🐉 Dragons & Treasures</span>
                     <label class="switch scale-75">
                         <input type="checkbox" id="dragons-toggle-desktop" onchange="toggleDragons(this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <!-- Toggle Gouden Tempels -->
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">🏛️ Gouden Tempels</span>
+                    <label class="switch scale-75">
+                        <input type="checkbox" id="temples-toggle-desktop" onchange="toggleGoldenTemples(this.checked)">
                         <span class="slider"></span>
                     </label>
                 </div>
@@ -541,7 +557,10 @@
             "25.gif", "26.gif", "27.gif", "28.gif", "29.gif", "30.gif", "31.gif", "32.gif",
             "33.gif", "34.gif", "35.gif", "36.gif",
             "37.gif", "38.gif", "39.gif", "40.gif", "41.gif", "42.gif", "43.gif", "44.gif",
-            "45.gif", "46.gif", "47.gif", "48.gif", "49.gif", "50.gif", "51.gif", "52.gif", "53.gif", "54.gif"
+            "45.gif", "46.gif", "47.gif", "48.gif", "49.gif", "50.gif", "51.gif", "52.gif", "53.gif", "54.gif",
+            "55.gif", "56.gif", "57.gif", "58.gif", "59.gif", "60.gif",
+            "61a.gif", "61b.gif", "62a.gif", "62b.gif", "63a.gif", "63b.gif", "64a.gif", "64b.gif", "65a.gif", "65b.gif",
+            "66a.gif", "66b.gif", "67a.gif", "67b.gif", "68a.gif", "68b.gif", "69a.gif", "69b.gif", "70a.gif", "70b.gif"
         ];
 
         const tileAssets = {};
@@ -555,6 +574,7 @@
             { id: 'gevaren', label: '⚠️ Gevaren' },
             { id: 'muisca', label: '🏺 Muisca' },
             { id: 'draken', label: '🐉 Draken' },
+            { id: 'tempels', label: '🏛️ Tempels' },
             { id: 'blokkades', label: '🚧 Blokkades' }
         ];
         
@@ -562,6 +582,7 @@
         let demonsActive = false;
         let dangersMuiscaActive = false;
         let dragonsActive = false;
+        let goldenTemplesActive = false;
 
         let placedTiles = [];
         let selectedTileId = null;
@@ -588,6 +609,7 @@
 
         function getCategoryForTile(fileName) {
             const name = fileName.replace('.gif', '');
+            if (/^(6[1-9]|70)[ab]$/.test(name)) return 'tempels';
             const num = parseInt(name);
             
             if (isNaN(num)) {
@@ -598,13 +620,20 @@
                 if (num === 1 || num === 2) return 'basisspel';
                 if (num >= 3 && num <= 28) return 'gevaren';
                 if (num >= 29 && num <= 36) return 'muisca';
-                if (num >= 37 && num <= 44) return 'blokkades';
+                if ((num >= 37 && num <= 44) || (num >= 55 && num <= 60)) return 'blokkades';
                 if (num >= 45 && num <= 54) return 'draken';
             }
             return 'basisspel';
         }
 
         function getTileZIndexBase(fileName) {
+            const name = fileName.replace('.gif', '');
+            const templeMatch = name.match(/^(6[1-9]|70)[ab]$/);
+            if (templeMatch) {
+                const num = parseInt(templeMatch[1]);
+                if (num >= 67 && num <= 70) return 0;    // Altijd op de achtergrond
+                if (num >= 61 && num <= 66) return 5000; // Altijd op de voorgrond
+            }
             const cat = getCategoryForTile(fileName);
             if (cat === 'basisspel' || cat === 'demonen') return 0;
             if (cat === 'gevaren') return 1000;
@@ -619,21 +648,25 @@
             let demons = project.expansions?.demons || false;
             let dangersMuisca = project.expansions?.dangersMuisca || false;
             let dragons = project.expansions?.dragons || false;
+            let goldenTemples = project.expansions?.goldenTemples || false;
 
             // Achterwaartse compatibiliteitscan voor oudere projecten zonder metadata
             if (project.placedTiles) {
                 project.placedTiles.forEach(tile => {
                     const cat = getCategoryForTile(tile.id);
+                    const num = parseInt(tile.id);
                     if (cat === 'demonen') {
                         demons = true;
                     } else if (cat === 'gevaren' || cat === 'muisca') {
                         dangersMuisca = true;
                     } else if (cat === 'draken') {
                         dragons = true;
+                    } else if (cat === 'tempels' || (!isNaN(num) && num >= 55 && num <= 60)) {
+                        goldenTemples = true;
                     }
                 });
             }
-            return { demons, dangersMuisca, dragons };
+            return { demons, dangersMuisca, dragons, goldenTemples };
         }
 
         // --- HISTORY ENGINE (UNDO / REDO) ---
@@ -745,6 +778,16 @@
             saveStateToLocal();
         }
 
+        function toggleGoldenTemples(isActive) {
+            goldenTemplesActive = isActive;
+            document.getElementById('temples-toggle-desktop').checked = isActive;
+            document.getElementById('temples-toggle-mobile').checked = isActive;
+
+            renderCategoryTabs();
+            renderLibrary();
+            saveStateToLocal();
+        }
+
         function setCategory(catId) {
             activeCategory = catId;
             renderCategoryTabs();
@@ -760,6 +803,7 @@
                 if (cat.id === 'demonen') return demonsActive;
                 if (cat.id === 'gevaren' || cat.id === 'muisca') return dangersMuiscaActive;
                 if (cat.id === 'draken') return dragonsActive;
+                if (cat.id === 'tempels') return goldenTemplesActive;
                 return false;
             });
 
@@ -929,6 +973,9 @@
                     };
                     return `Blokkade ${blockadeNames[num] || num}`;
                 }
+                if (num >= 55 && num <= 60) {
+                    return `Blokkade ${num} [Gouden Tempels]`;
+                }
                 if (num >= 45 && num <= 53) {
                     return `Draken Tegel ${num} (Open)`;
                 }
@@ -950,7 +997,7 @@
             placedTiles.forEach(tile => {
                 const name = tile.id.replace('.gif', '');
                 const num = parseInt(tile.id);
-                const isBlockade = !isNaN(num) && num >= 37 && num <= 44;
+                const isBlockade = !isNaN(num) && ((num >= 37 && num <= 44) || (num >= 55 && num <= 60));
                 if (isBlockade) {
                     activeBlokkades.push(getFriendlyName(tile.id));
                 } else {
@@ -1066,6 +1113,7 @@
                 demonsActive,
                 dangersMuiscaActive,
                 dragonsActive,
+                goldenTemplesActive,
                 sidebarWidth: mainSidebar.style.width,
                 sidebarOpen
             };
@@ -1085,16 +1133,19 @@
                 demonsActive = data.demonsActive || false;
                 dangersMuiscaActive = data.dangersMuiscaActive || false;
                 dragonsActive = data.dragonsActive || false;
+                goldenTemplesActive = data.goldenTemplesActive || false;
 
                 sidebarOpen = data.sidebarOpen !== undefined ? data.sidebarOpen : (window.innerWidth >= 768);
 
                 document.getElementById('demons-toggle-desktop').checked = demonsActive;
                 document.getElementById('dangers-muisca-toggle-desktop').checked = dangersMuiscaActive;
                 document.getElementById('dragons-toggle-desktop').checked = dragonsActive;
+                document.getElementById('temples-toggle-desktop').checked = goldenTemplesActive;
 
                 document.getElementById('demons-toggle-mobile').checked = demonsActive;
                 document.getElementById('dangers-muisca-toggle-mobile').checked = dangersMuiscaActive;
                 document.getElementById('dragons-toggle-mobile').checked = dragonsActive;
+                document.getElementById('temples-toggle-mobile').checked = goldenTemplesActive;
 
                 if (data.sidebarWidth && window.innerWidth >= 768) {
                     mainSidebar.style.width = data.sidebarWidth;
@@ -1139,7 +1190,10 @@
                 if (exps.dragons) {
                     styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-emerald-100 text-emerald-800'}">🐉 Dragons</span> `;
                 }
-                if (!exps.demons && !exps.dangersMuisca && !exps.dragons) {
+                if (exps.goldenTemples) {
+                    styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-100 border border-blue-500' : 'bg-yellow-100 text-yellow-800'}">🏛️ Tempels</span> `;
+                }
+                if (!exps.demons && !exps.dangersMuisca && !exps.dragons && !exps.goldenTemples) {
                     styledBadgesHTML += `<span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-tight ${isActive ? 'bg-blue-800 text-blue-200' : 'bg-slate-100 text-slate-500'}">🗺️ Basis</span> `;
                 }
 
@@ -1182,7 +1236,8 @@
                 expansions: {
                     demons: demonsActive,
                     dangersMuisca: dangersMuiscaActive,
-                    dragons: dragonsActive
+                    dragons: dragonsActive,
+                    goldenTemples: goldenTemplesActive
                 }
             };
             
@@ -1209,6 +1264,7 @@
                 toggleDemons(exps.demons);
                 toggleDangersMuisca(exps.dangersMuisca);
                 toggleDragons(exps.dragons);
+                toggleGoldenTemples(exps.goldenTemples);
                 
                 selectedTileId = null;
                 renderCanvas();
@@ -1283,6 +1339,12 @@
         }
 
         function getPartnerName(fileName) {
+            const templeMatch = fileName.match(/^(6[1-9]|70)([ab])\.gif$/);
+            if (templeMatch) {
+                const oppositeSide = templeMatch[2] === 'a' ? 'b' : 'a';
+                return `${templeMatch[1]}${oppositeSide}.gif`;
+            }
+
             const idx = tileNames.indexOf(fileName);
             if (idx === -1) return null;
             
@@ -1351,6 +1413,14 @@
                     }
                 }
 
+                if (activeCategory === 'blokkades' && ["55.gif", "56.gif", "57.gif", "58.gif", "59.gif", "60.gif"].includes(fileName)) {
+                    if (!goldenTemplesActive) {
+                        statusClasses = 'opacity-30 border-slate-200 bg-slate-100 pointer-events-none cursor-not-allowed grayscale';
+                        badgeHTML = `<span class="absolute top-1 right-1 bg-slate-500 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Vereist Tempels</span>`;
+                        clickAction = null;
+                    }
+                }
+
                 if (status === 'self' && clickAction) {
                     statusClasses = 'opacity-40 border-emerald-500 bg-emerald-50/10 pointer-events-none';
                     badgeHTML = '<span class="absolute top-1 right-1 bg-emerald-600 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Op bord</span>';
@@ -1392,7 +1462,7 @@
             const centerY = (-panY + (viewRect.height / 2)) / zoom;
 
             const num = parseInt(fileName);
-            const isBlockade = !isNaN(num) && num >= 37 && num <= 44;
+            const isBlockade = !isNaN(num) && ((num >= 37 && num <= 44) || (num >= 55 && num <= 60));
             const isMuisca = !isNaN(num) && num >= 29 && num <= 36;
             const instId = 'inst_' + Math.random().toString(36).substr(2, 9);
             
