@@ -340,18 +340,9 @@
             </div>
 
             <!-- Filter opties op Moeilijkheidsgraad & Uitbreidingen -->
-            <div class="mb-3 space-y-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 shrink-0">
-                <div class="flex items-center justify-between gap-1.5 flex-wrap">
-                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Moeilijkheid:</span>
-                    <div id="project-filter-difficulty" class="flex items-center gap-1 flex-wrap">
-                        <!-- Dynamisch gevuld door renderProjectFilters() -->
-                    </div>
-                </div>
-                <div class="flex items-center justify-between gap-1.5 flex-wrap">
-                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Uitbreiding:</span>
-                    <div id="project-filter-expansion" class="flex items-center gap-1 flex-wrap">
-                        <!-- Dynamisch gevuld door renderProjectFilters() -->
-                    </div>
+            <div class="mb-3 bg-slate-50 p-2 rounded-2xl border border-slate-200/80 shrink-0">
+                <div id="project-filters" class="flex items-center gap-1 flex-wrap">
+                    <!-- Dynamisch gevuld door renderProjectFilters() -->
                 </div>
             </div>
             
@@ -503,159 +494,33 @@
         <!-- Desktop Resize Handle op de rechter rand -->
         <div id="sidebar-resize-handle" class="hidden md:block absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-blue-500/20 active:bg-blue-500/40 transition-colors z-[160]"></div>
 
-        <!-- Desktop Zijbalk Header -->
-        <div class="hidden md:flex items-center justify-between px-4 py-3 bg-slate-900 text-white border-b border-slate-800 shrink-0">
-            <div class="flex items-center gap-2">
-                <span class="text-xs font-black uppercase tracking-wider">Tegel Bibliotheek</span>
-                <span id="library-tile-count" class="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        <!-- Compacte Zijbalk Header (Desktop & Mobiel) -->
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-900 text-white border-b border-slate-800 shrink-0 gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-[11px] font-black uppercase tracking-wider truncate">Tegel Bibliotheek</span>
+                <span id="library-tile-count" class="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">0</span>
             </div>
-            <button onclick="toggleSidebar()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" title="Zijbalk inklappen">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
-            </button>
-        </div>
-
-        <!-- Mobiele sluitbalk bovenaan bibliotheek inclusief Uitbreidingen en Sluitknop (X) -->
-        <div class="p-2.5 border-b border-slate-200 flex items-center justify-between md:hidden bg-slate-900 text-white shadow-md gap-2 shrink-0">
-            <!-- Mobiele Uitbreidingen Toggles direct in de header bar -->
-            <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 flex-1">
-                <div class="flex items-center justify-between bg-slate-800/70 px-2 py-1 rounded-lg">
-                    <span class="text-[9px] font-black text-slate-200 uppercase tracking-tight">😈 Demons</span>
-                    <label class="switch-sm">
-                        <input type="checkbox" id="demons-toggle-mobile" onchange="toggleDemons(this.checked)">
-                        <span class="slider-sm"></span>
-                    </label>
-                </div>
-                <div class="flex items-center justify-between bg-slate-800/70 px-2 py-1 rounded-lg">
-                    <span class="text-[9px] font-black text-slate-200 uppercase tracking-tight">🏺 Muisca</span>
-                    <label class="switch-sm">
-                        <input type="checkbox" id="dangers-muisca-toggle-mobile" onchange="toggleDangersMuisca(this.checked)">
-                        <span class="slider-sm"></span>
-                    </label>
-                </div>
-                <div class="flex items-center justify-between bg-slate-800/70 px-2 py-1 rounded-lg">
-                    <span class="text-[9px] font-black text-slate-200 uppercase tracking-tight">🐉 Dragons</span>
-                    <label class="switch-sm">
-                        <input type="checkbox" id="dragons-toggle-mobile" onchange="toggleDragons(this.checked)">
-                        <span class="slider-sm"></span>
-                    </label>
-                </div>
-                <div class="flex items-center justify-between bg-slate-800/70 px-2 py-1 rounded-lg">
-                    <span class="text-[9px] font-black text-slate-200 uppercase tracking-tight">🏛️ Tempels</span>
-                    <label class="switch-sm">
-                        <input type="checkbox" id="temples-toggle-mobile" onchange="toggleGoldenTemples(this.checked)">
-                        <span class="slider-sm"></span>
-                    </label>
-                </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-toggle-all-exp" onclick="toggleAllExpansions()" class="text-[9px] font-black text-sky-400 hover:text-sky-300 bg-slate-800 px-2 py-1 rounded-lg uppercase tracking-wider transition-colors">Alles aan</button>
+                <button onclick="toggleSidebar()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" title="Zijbalk sluiten / inklappen" aria-label="Sluit bibliotheek">
+                    <svg class="hidden md:block" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+                    <svg class="md:hidden" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
-            
-            <!-- Sluitknop -->
-            <button onclick="toggleSidebar()" class="text-slate-300 hover:text-white bg-slate-800 p-2 rounded-xl shrink-0" aria-label="Sluit bibliotheek">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
         </div>
 
         <div class="flex-1 overflow-hidden flex flex-col min-h-0">
-            <!-- Zoekbalk, Categorie Tabs & Status Filters -->
-            <div class="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 bg-slate-50/70 space-y-2.5 shrink-0">
-                <!-- Zoekveld -->
-                <div class="relative">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="text" id="tile-search-input" oninput="setSearchQuery(this.value)" placeholder="Zoek tegel (bijv. A, 15, 70a, water)..." class="w-full bg-white border border-slate-200 focus:border-blue-500 rounded-xl py-1.5 pl-8 pr-7 text-xs font-semibold text-slate-800 placeholder:text-slate-400 outline-none transition-colors">
-                    <button id="clear-search-btn" onclick="clearSearchQuery()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5" title="Zoekopdracht wissen">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                </div>
-
-                <!-- Categorie Tabs -->
-                <div class="flex flex-wrap gap-1.5" id="category-tabs">
-                    <!-- Categorie knoppen worden hier dynamisch gegenereerd -->
-                </div>
-
-                <!-- Status & Speciale Tegels Filter -->
-                <div class="flex items-center gap-1 pt-0.5" id="status-filter-tabs">
-                    <button data-filter="all" onclick="setStatusFilter('all')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all">Alle</button>
-                    <button data-filter="free" onclick="setStatusFilter('free')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all">Vrij</button>
-                    <button data-filter="placed" onclick="setStatusFilter('placed')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all">Op bord</button>
-                    <button data-filter="special" onclick="setStatusFilter('special')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all">Start/Eind</button>
+            <!-- Compacte Categorie & Uitbreidingen Balk -->
+            <div class="p-2 border-b border-slate-200 bg-slate-100/80 shrink-0">
+                <div class="grid grid-cols-2 gap-1.5" id="category-tabs">
+                    <!-- Categorie + aan/uit knoppen worden hier dynamisch gegenereerd -->
                 </div>
             </div>
 
             <!-- Bibliotheek Grid Sectie -->
-            <div class="p-3 sm:p-4 bg-slate-50 flex-1 overflow-y-auto min-h-0" style="-webkit-overflow-scrolling: touch;">
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-3" id="tile-grid"></div>
+            <div class="p-2.5 sm:p-3 bg-slate-50 flex-1 overflow-y-auto min-h-0" style="-webkit-overflow-scrolling: touch;">
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-2.5" id="tile-grid"></div>
             </div>
-        </div>
-
-        <!-- Onderste Paneel (Desktop Toggles, Snelacties & Directe JPG Export) -->
-        <div class="p-3 sm:p-4 bg-white border-t border-slate-200 space-y-2.5 shrink-0">
-            <!-- Uitbreidingen Toggles Paneel (Alleen zichtbaar op Desktop) -->
-            <div class="hidden md:block space-y-1.5 bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Uitbreidingen</span>
-                    <button id="btn-toggle-all-exp" onclick="toggleAllExpansions()" class="text-[9px] font-black text-blue-600 hover:text-blue-800 uppercase tracking-wider transition-colors">Alles aan</button>
-                </div>
-                
-                <!-- Toggle Demonen -->
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">😈 Hexen & Demonen</span>
-                    <label class="switch scale-75">
-                        <input type="checkbox" id="demons-toggle-desktop" onchange="toggleDemons(this.checked)">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-
-                <!-- Toggle Muisca -->
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">🏺 Muisca</span>
-                    <label class="switch scale-75">
-                        <input type="checkbox" id="dangers-muisca-toggle-desktop" onchange="toggleDangersMuisca(this.checked)">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-
-                <!-- Toggle Dragons, Treasures & Mysteries -->
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">🐉 Dragons & Treasures</span>
-                    <label class="switch scale-75">
-                        <input type="checkbox" id="dragons-toggle-desktop" onchange="toggleDragons(this.checked)">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-
-                <!-- Toggle Gouden Tempels -->
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">🏛️ Gouden Tempels</span>
-                    <label class="switch scale-75">
-                        <input type="checkbox" id="temples-toggle-desktop" onchange="toggleGoldenTemples(this.checked)">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Snelle Project & Kaart Buttons in de linker zijbalk -->
-            <div class="grid grid-cols-2 gap-1.5">
-                <button onclick="toggleProjectDrawer()" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                    Projecten
-                </button>
-                <button onclick="openSaveModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                    Opslaan
-                </button>
-                <button onclick="openManifestModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
-                    Manifest
-                </button>
-                <button onclick="resetCanvas()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                    Nieuw Bord
-                </button>
-            </div>
-
-            <button id="btn-save" onclick="exportCurrentMapAsJpg()" class="w-full bg-slate-900 hover:bg-black text-white font-black py-2.5 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                <span id="save-text" class="text-[10px] uppercase tracking-wider">Exporteer Kaart (JPG)</span>
-            </button>
         </div>
     </aside>
 
@@ -687,6 +552,12 @@
                 <button onclick="openManifestModal()" class="flex items-center justify-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-all text-[10px] font-black uppercase tracking-wider" title="Kaart Info & Manifest">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path><path d="M6 6h10M6 10h10"></path></svg>
                     <span class="hidden xl:inline">Manifest</span>
+                </button>
+
+                <!-- Exporteer Kaart als JPG Button -->
+                <button onclick="exportCurrentMapAsJpg()" class="flex items-center justify-center gap-1.5 h-9 sm:h-10 px-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-xl transition-all text-[10px] font-black uppercase tracking-wider" title="Exporteer Kaart (JPG)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span class="hidden lg:inline">JPG</span>
                 </button>
 
                 <!-- Deel Kaart-Link Button -->
@@ -863,238 +734,22 @@
         });
 
         const categories = [
-            { id: 'basisspel', label: '🗺️ Basis' },
-            { id: 'demonen', label: '😈 Demonen' },
-            { id: 'muisca', label: '🏺 Muisca' },
-            { id: 'draken', label: '🐉 Draken' },
-            { id: 'tempels', label: '🏛️ Tempels' },
-            { id: 'blokkades', label: '🚧 Blokkades' }
+            { id: 'basisspel', label: '🗺️ Basis', isExpansion: false },
+            { id: 'blokkades', label: '🚧 Blokkades', isExpansion: false },
+            { id: 'demonen', label: '😈 Demonen', isExpansion: true },
+            { id: 'muisca', label: '🏺 Muisca', isExpansion: true },
+            { id: 'draken', label: '🐉 Draken', isExpansion: true },
+            { id: 'tempels', label: '🏛️ Tempels', isExpansion: true }
         ];
         
         let activeCategory = 'basisspel';
-        let activeStatusFilter = 'all';
-        let searchQuery = '';
         let demonsActive = false;
         let dangersMuiscaActive = false;
         let dragonsActive = false;
         let goldenTemplesActive = false;
-
-        // Filterstatus voor Projectenbeheer
-        let projectFilterDifficulty = 'all';
-        let projectFilterExpansion = 'all';
-
-        let placedTiles = [];
-        let selectedTileId = null;
-        let zoom = 0.3; 
-        let panX = 0, panY = 0;
-        let isDraggingTile = false;
-        let dragTarget = null;
-        let dragOffset = { x: 0, y: 0 };
-        let isPanning = false;
-        let startPan = { x: 0, y: 0 };
-        let mapMeta = { title: '', difficulty: 2, rules: '' };
-        let nudgeHistoryTimer = null;
-        let savedDesktopSidebarWidth = '';
-
-        // Standaard Hex-raster & Magneet-modus instellingen
-        let snapEnabled = true;
-        let showHexGrid = true;
-        let hexSize = 89.5;
-        let hexOrientation = 'pointy';
-        let snapStep = 0.25;
-        let gridOriginX = 0;
-        let gridOriginY = 0;
-        let isCalibratingHex = false;
-        let calibrationPoints = [];
-        
-        // State history voor undo/redo
-        let history = [];
-        let historyIndex = -1;
-
-        // Menu statusbeheer
-        let wasDesktop = window.innerWidth >= 768;
-        let sidebarOpen = wasDesktop;
-
-        // Globale track-vlag voor tik vs sleep detectie
-        let hasPagedOrDragged = false;
-
-        // Globale PointerSet voor multi-touch beveiliging
-        const activePointers = new Set();
-
-        function getCategoryForTile(fileName) {
-            const name = fileName.replace('.gif', '');
-            const num = parseInt(name);
-            
-            if (isNaN(num)) {
-                if (['Y', 'Z'].includes(name)) return 'basisspel';
-                if (['S', 'T', 'U', 'V', 'W', 'X'].includes(name)) return 'demonen';
-                return 'basisspel';
-            } else {
-                if (num === 1 || num === 2) return 'basisspel';
-                if (num >= 3 && num <= 36) return 'muisca';
-                if (num >= 37 && num <= 44) return 'blokkades';
-                if (num >= 45 && num <= 54) return 'draken';
-                if (num >= 55 && num <= 60) return 'blokkades';
-                if (num >= 61 && num <= 70) return 'tempels';
-            }
-            return 'basisspel';
-        }
-
-        function getTileZIndexBase(fileName) {
-            const name = fileName.replace('.gif', '');
-            const num = parseInt(name);
-            if (!isNaN(num)) {
-                if (num >= 67 && num <= 70) return 0;    // Achtergrond tegels Gouden Tempels
-                if (num >= 61 && num <= 66) return 4500; // Voorgrond tegels Gouden Tempels
-                if (num >= 3 && num <= 28) return 1000;  // Muisca terreintegels
-                if (num >= 29 && num <= 36) return 4000; // Muisca shrines bovenop
-            }
-            const cat = getCategoryForTile(fileName);
-            if (cat === 'basisspel' || cat === 'demonen') return 0;
-            if (cat === 'draken') return 2000;
-            if (cat === 'blokkades') return 3000;
-            return 0;
-        }
-
-        // --- EXPANSIE SCANNER EN TRANSLATOR ---
-        function getProjectExpansions(project) {
-            let demons = project?.expansions?.demons || false;
-            let dangersMuisca = project?.expansions?.dangersMuisca || false;
-            let dragons = project?.expansions?.dragons || false;
-            let goldenTemples = project?.expansions?.goldenTemples || false;
-
-            if (project && Array.isArray(project.placedTiles)) {
-                project.placedTiles.forEach(tile => {
-                    const num = parseInt(tile.id);
-                    const cat = getCategoryForTile(tile.id);
-                    if (cat === 'demonen' || num === 37 || num === 38) {
-                        demons = true;
-                    } else if (cat === 'muisca') {
-                        dangersMuisca = true;
-                    } else if (cat === 'draken') {
-                        dragons = true;
-                    } else if (cat === 'tempels' || (!isNaN(num) && num >= 55 && num <= 60)) {
-                        goldenTemples = true;
-                    }
-                });
-            }
-            return { demons, dangersMuisca, dragons, goldenTemples };
-        }
-
-        function getRequiredExpansionsList(tiles) {
-            if (!tiles || tiles.length === 0) return [];
-            const exps = getProjectExpansions({ placedTiles: tiles });
-            const list = [
-                { id: 'basis', label: '🗺️ Basisspel', badgeClass: 'bg-slate-200 text-slate-800', bg: '#e2e8f0', color: '#1e293b' }
-            ];
-            if (exps.demons) {
-                list.push({ id: 'demonen', label: '😈 Hexen & Demonen', badgeClass: 'bg-purple-100 text-purple-800', bg: '#f3e8ff', color: '#6b21a8' });
-            }
-            if (exps.dangersMuisca) {
-                list.push({ id: 'muisca', label: '🏺 Muisca', badgeClass: 'bg-amber-100 text-amber-800', bg: '#fef3c7', color: '#92400e' });
-            }
-            if (exps.dragons) {
-                list.push({ id: 'draken', label: '🐉 Dragons & Treasures', badgeClass: 'bg-emerald-100 text-emerald-800', bg: '#d1fae5', color: '#065f46' });
-            }
-            if (exps.goldenTemples) {
-                list.push({ id: 'tempels', label: '🏛️ Gouden Tempels', badgeClass: 'bg-yellow-100 text-yellow-800', bg: '#fef9c3', color: '#854d0e' });
-            }
-            return list;
-        }
-
-        // --- HISTORY ENGINE (UNDO / REDO) ---
-        function pushState() {
-            if (historyIndex < history.length - 1) {
-                history = history.slice(0, historyIndex + 1);
-            }
-            history.push(JSON.stringify(placedTiles));
-            historyIndex++;
-            updateUndoRedoUI();
-        }
-
-        function undo() {
-            if (historyIndex > 0) {
-                historyIndex--;
-                placedTiles = JSON.parse(history[historyIndex]);
-                selectedTileId = null;
-                renderCanvas();
-                renderLibrary();
-                updateUndoRedoUI();
-                saveStateToLocal();
-            }
-        }
-
-        function redo() {
-            if (historyIndex < history.length - 1) {
-                historyIndex++;
-                placedTiles = JSON.parse(history[historyIndex]);
-                selectedTileId = null;
-                renderCanvas();
-                renderLibrary();
-                updateUndoRedoUI();
-                saveStateToLocal();
-            }
-        }
-
-        function updateUndoRedoUI() {
-            const undoBtn = document.getElementById('btn-undo');
-            const redoBtn = document.getElementById('btn-redo');
-            if (undoBtn) undoBtn.disabled = (historyIndex <= 0);
-            if (redoBtn) redoBtn.disabled = (historyIndex >= history.length - 1);
-        }
-
-        // --- CUSTOM CONFIRMATION ENGINE ---
-        let confirmCallback = null;
-
-        function showConfirm(title, message, onConfirm) {
-            document.getElementById('confirm-title').textContent = title;
-            document.getElementById('confirm-message').textContent = message;
-            confirmModal.classList.remove('hidden');
-            confirmCallback = onConfirm;
-        }
-
-        function closeConfirmModal() {
-            confirmModal.classList.add('hidden');
-            confirmCallback = null;
-        }
-
-        document.getElementById('confirm-cancel-btn').onclick = closeConfirmModal;
-        document.getElementById('confirm-ok-btn').onclick = () => {
-            if (confirmCallback) confirmCallback();
-            closeConfirmModal();
-        };
-
-        // --- SIDEBAR VISIBILITY & RESPONSIVE ENGINE ---
-        function toggleSidebar() {
-            sidebarOpen = !sidebarOpen;
-            updateSidebarUI();
-        }
-
-        function applyResponsiveSidebarWidth() {
-            if (window.innerWidth < 768) {
-                mainSidebar.style.width = '';
-            } else if (savedDesktopSidebarWidth) {
-                mainSidebar.style.width = savedDesktopSidebarWidth;
-            }
-        }
-
-        function updateSidebarUI() {
-            applyResponsiveSidebarWidth();
-            if (sidebarOpen) {
-                mainSidebar.classList.remove('hidden');
-                mainSidebar.classList.add('flex');
-            } else {
-                mainSidebar.classList.add('hidden');
-                mainSidebar.classList.remove('flex');
-            }
-            saveStateToLocal();
-        }
-
+// ... existing code ... -->
         function toggleDemons(isActive) {
             demonsActive = isActive;
-            document.getElementById('demons-toggle-desktop').checked = isActive;
-            document.getElementById('demons-toggle-mobile').checked = isActive;
-            
             updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
@@ -1103,9 +758,6 @@
 
         function toggleDangersMuisca(isActive) {
             dangersMuiscaActive = isActive;
-            document.getElementById('dangers-muisca-toggle-desktop').checked = isActive;
-            document.getElementById('dangers-muisca-toggle-mobile').checked = isActive;
-
             updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
@@ -1115,9 +767,6 @@
 
         function toggleDragons(isActive) {
             dragonsActive = isActive;
-            document.getElementById('dragons-toggle-desktop').checked = isActive;
-            document.getElementById('dragons-toggle-mobile').checked = isActive;
-
             updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
@@ -1126,9 +775,6 @@
 
         function toggleGoldenTemples(isActive) {
             goldenTemplesActive = isActive;
-            document.getElementById('temples-toggle-desktop').checked = isActive;
-            document.getElementById('temples-toggle-mobile').checked = isActive;
-
             updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
@@ -1138,10 +784,15 @@
 
         function toggleAllExpansions() {
             const shouldEnable = !(demonsActive && dangersMuiscaActive && dragonsActive && goldenTemplesActive);
-            toggleDemons(shouldEnable);
-            toggleDangersMuisca(shouldEnable);
-            toggleDragons(shouldEnable);
-            toggleGoldenTemples(shouldEnable);
+            demonsActive = shouldEnable;
+            dangersMuiscaActive = shouldEnable;
+            dragonsActive = shouldEnable;
+            goldenTemplesActive = shouldEnable;
+            updateAllExpansionsButton();
+            renderCategoryTabs();
+            renderLibrary();
+            updateRulesStatusBadge();
+            saveStateToLocal();
         }
 
         function updateAllExpansionsButton() {
@@ -1151,84 +802,85 @@
             btn.textContent = allOn ? 'Alles uit' : 'Alles aan';
         }
 
+        function isExpansionEnabled(catId) {
+            if (catId === 'demonen') return demonsActive;
+            if (catId === 'muisca') return dangersMuiscaActive;
+            if (catId === 'draken') return dragonsActive;
+            if (catId === 'tempels') return goldenTemplesActive;
+            return true;
+        }
+
+        function setExpansionEnabled(catId, enabled) {
+            if (catId === 'demonen') toggleDemons(enabled);
+            else if (catId === 'muisca') toggleDangersMuisca(enabled);
+            else if (catId === 'draken') toggleDragons(enabled);
+            else if (catId === 'tempels') toggleGoldenTemples(enabled);
+        }
+
         function setCategory(catId) {
+            if (!isExpansionEnabled(catId)) {
+                activeCategory = catId;
+                setExpansionEnabled(catId, true);
+                return;
+            }
             activeCategory = catId;
             renderCategoryTabs();
             renderLibrary();
         }
 
-        function setStatusFilter(filterVal) {
-            activeStatusFilter = filterVal;
-            document.querySelectorAll('.status-filter-btn').forEach(btn => {
-                const isSelected = btn.dataset.filter === filterVal;
-                btn.className = isSelected
-                    ? 'status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
-                    : 'status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all';
-            });
-            renderLibrary();
-        }
-
-        function setSearchQuery(val) {
-            searchQuery = (val || '').trim();
-            const clearBtn = document.getElementById('clear-search-btn');
-            if (clearBtn) {
-                if (searchQuery.length > 0) clearBtn.classList.remove('hidden');
-                else clearBtn.classList.add('hidden');
-            }
-            renderLibrary();
-        }
-
-        function clearSearchQuery() {
-            const input = document.getElementById('tile-search-input');
-            if (input) input.value = '';
-            setSearchQuery('');
-        }
-
-        function resetLibraryFilters() {
-            clearSearchQuery();
-            setStatusFilter('all');
-        }
-
-        function isSpecialTile(fileName) {
-            const code = fileName.replace('.gif', '');
-            if (['A', 'B', 'Y', 'Z', '70a', '70b'].includes(code)) return true;
-            const num = parseInt(code);
-            if (!isNaN(num)) {
-                if (num >= 29 && num <= 36) return true; // Muisca Shrines
-                if (num >= 61 && num <= 63) return true; // Edelsteen-tempels
-            }
-            return false;
-        }
-
         function renderCategoryTabs() {
             const tabsContainer = document.getElementById('category-tabs');
             tabsContainer.innerHTML = '';
-            
-            const visibleCategories = categories.filter(cat => {
-                if (cat.id === 'basisspel' || cat.id === 'blokkades') return true;
-                if (cat.id === 'demonen') return demonsActive;
-                if (cat.id === 'muisca') return dangersMuiscaActive;
-                if (cat.id === 'draken') return dragonsActive;
-                if (cat.id === 'tempels') return goldenTemplesActive;
-                return false;
-            });
 
-            const activeIsVisible = visibleCategories.some(cat => cat.id === activeCategory);
-            if (!activeIsVisible) {
+            if (!isExpansionEnabled(activeCategory)) {
                 activeCategory = 'basisspel';
             }
 
-            visibleCategories.forEach(cat => {
-                const btn = document.createElement('button');
-                const isActive = cat.id === activeCategory;
-                btn.className = `px-2.5 sm:px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider shrink-0 transition-all ${
-                    isActive 
-                        ? 'bg-slate-900 text-white shadow-sm' 
-                        : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+            categories.forEach(cat => {
+                const enabled = isExpansionEnabled(cat.id);
+                const isActive = cat.id === activeCategory && enabled;
+
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-1 px-2 py-1 rounded-xl border transition-all ${
+                    isActive
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                        : enabled
+                            ? 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                            : 'bg-slate-100/70 text-slate-400 border-slate-200/70'
                 }`;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'flex-1 text-left text-[9px] font-black uppercase tracking-wider truncate py-0.5';
                 btn.textContent = cat.label;
                 btn.onclick = () => setCategory(cat.id);
-                tabsContainer.appendChild(btn);
+                row.appendChild(btn);
+
+                if (cat.isExpansion) {
+                    const labelEl = document.createElement('label');
+                    labelEl.className = 'switch-sm shrink-0';
+                    labelEl.title = enabled ? `${cat.label} uitzetten` : `${cat.label} aanzetten`;
+                    labelEl.onclick = (e) => e.stopPropagation();
+
+                    const input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.checked = enabled;
+                    input.onchange = () => {
+                        if (input.checked) {
+                            activeCategory = cat.id;
+                        }
+                        setExpansionEnabled(cat.id, input.checked);
+                    };
+
+                    const slider = document.createElement('span');
+                    slider.className = 'slider-sm';
+
+                    labelEl.appendChild(input);
+                    labelEl.appendChild(slider);
+                    row.appendChild(labelEl);
+                }
+
+                tabsContainer.appendChild(row);
             });
         }
 
@@ -2069,16 +1721,6 @@
                     sidebarOpen = data.sidebarOpen !== undefined ? data.sidebarOpen : (window.innerWidth >= 768);
                     savedDesktopSidebarWidth = data.sidebarWidth || '';
 
-                    document.getElementById('demons-toggle-desktop').checked = demonsActive;
-                    document.getElementById('dangers-muisca-toggle-desktop').checked = dangersMuiscaActive;
-                    document.getElementById('dragons-toggle-desktop').checked = dragonsActive;
-                    document.getElementById('temples-toggle-desktop').checked = goldenTemplesActive;
-
-                    document.getElementById('demons-toggle-mobile').checked = demonsActive;
-                    document.getElementById('dangers-muisca-toggle-mobile').checked = dangersMuiscaActive;
-                    document.getElementById('dragons-toggle-mobile').checked = dragonsActive;
-                    document.getElementById('temples-toggle-mobile').checked = goldenTemplesActive;
-
                     updateAllExpansionsButton();
                     applyResponsiveSidebarWidth();
                     return true;
@@ -2113,29 +1755,41 @@
         }
 
         function renderProjectFilters() {
-            const diffContainer = document.getElementById('project-filter-difficulty');
-            const expContainer = document.getElementById('project-filter-expansion');
-            if (!diffContainer || !expContainer) return;
+            const container = document.getElementById('project-filters');
+            if (!container) return;
 
+            container.innerHTML = '';
+
+            // 'Alle' reset knop
+            const allBtn = document.createElement('button');
+            const isAllSelected = projectFilterDifficulty === 'all' && projectFilterExpansion === 'all';
+            allBtn.className = `px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border transition-all ${
+                isAllSelected
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+            }`;
+            allBtn.textContent = 'Alle';
+            allBtn.onclick = () => resetProjectFilters();
+            container.appendChild(allBtn);
+
+            // Moeilijkheidsgraad knoppen (direct naast elkaar)
             const diffOptions = [
-                { id: 'all', label: 'Alle', activeClass: 'bg-slate-900 text-white border-slate-900', inactiveClass: 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100' },
                 { id: '1', label: '⭐', activeClass: 'bg-emerald-500 text-white border-emerald-600 shadow-sm', inactiveClass: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' },
                 { id: '2', label: '⭐⭐', activeClass: 'bg-orange-500 text-white border-orange-600 shadow-sm', inactiveClass: 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100' },
                 { id: '3', label: '⭐⭐⭐', activeClass: 'bg-rose-500 text-white border-rose-600 shadow-sm', inactiveClass: 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100' }
             ];
 
-            diffContainer.innerHTML = '';
             diffOptions.forEach(opt => {
                 const btn = document.createElement('button');
                 const isSel = projectFilterDifficulty === opt.id;
                 btn.className = `px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border transition-all ${isSel ? opt.activeClass : opt.inactiveClass}`;
                 btn.textContent = opt.label;
                 btn.onclick = () => setProjectDifficultyFilter(opt.id);
-                diffContainer.appendChild(btn);
+                container.appendChild(btn);
             });
 
+            // Uitbreiding knoppen (in dezelfde lijst)
             const expOptions = [
-                { id: 'all', label: 'Alle' },
                 { id: 'basis', label: '🗺️ Basis' },
                 { id: 'demonen', label: '😈 Demons' },
                 { id: 'muisca', label: '🏺 Muisca' },
@@ -2143,7 +1797,6 @@
                 { id: 'tempels', label: '🏛️ Tempels' }
             ];
 
-            expContainer.innerHTML = '';
             expOptions.forEach(opt => {
                 const btn = document.createElement('button');
                 const isSel = projectFilterExpansion === opt.id;
@@ -2154,7 +1807,7 @@
                 }`;
                 btn.textContent = opt.label;
                 btn.onclick = () => setProjectExpansionFilter(opt.id);
-                expContainer.appendChild(btn);
+                container.appendChild(btn);
             });
         }
 
@@ -2528,53 +2181,13 @@
         function renderLibrary() {
             tileLibrary.innerHTML = '';
 
-            const visibleCategoryIds = new Set(
-                categories
-                    .filter(cat => {
-                        if (cat.id === 'basisspel' || cat.id === 'blokkades') return true;
-                        if (cat.id === 'demonen') return demonsActive;
-                        if (cat.id === 'muisca') return dangersMuiscaActive;
-                        if (cat.id === 'draken') return dragonsActive;
-                        if (cat.id === 'tempels') return goldenTemplesActive;
-                        return false;
-                    })
-                    .map(c => c.id)
-            );
-
-            const normalizedQuery = searchQuery.toLowerCase();
             let filteredTiles = tileNames.filter(fileName => {
                 const cat = getCategoryForTile(fileName);
-                if (!visibleCategoryIds.has(cat)) return false;
-
-                // Bij een actieve zoekopdracht zoeken we over alle ingeschakelde sets; anders binnen de actieve categorie-tab
-                if (!normalizedQuery && cat !== activeCategory) return false;
-
-                if (normalizedQuery) {
-                    const code = fileName.replace('.gif', '').toLowerCase();
-                    const friendly = getFriendlyName(fileName).toLowerCase();
-                    if (!code.includes(normalizedQuery) && !friendly.includes(normalizedQuery)) {
-                        return false;
-                    }
-                }
-
-                const status = checkTileStatus(fileName);
-                const num = parseInt(fileName);
-                const isLockedByExpansion =
-                    (cat === 'blokkades' && (fileName === '37.gif' || fileName === '38.gif') && !demonsActive) ||
-                    (cat === 'blokkades' && !isNaN(num) && num >= 55 && num <= 60 && !goldenTemplesActive);
-
-                if (activeStatusFilter === 'free') {
-                    if (status !== 'free' || isLockedByExpansion) return false;
-                } else if (activeStatusFilter === 'placed') {
-                    if (status !== 'self') return false;
-                } else if (activeStatusFilter === 'special') {
-                    if (!isSpecialTile(fileName)) return false;
-                }
-
-                return true;
+                if (!isExpansionEnabled(cat)) return false;
+                return cat === activeCategory;
             });
 
-            if (activeCategory === 'muisca' && !normalizedQuery) {
+            if (activeCategory === 'muisca') {
                 filteredTiles.sort((a, b) => {
                     const numA = parseInt(a);
                     const numB = parseInt(b);
@@ -2588,17 +2201,6 @@
             const countEl = document.getElementById('library-tile-count');
             if (countEl) {
                 countEl.textContent = filteredTiles.length;
-            }
-
-            if (filteredTiles.length === 0) {
-                tileLibrary.innerHTML = `
-                    <div class="col-span-full flex flex-col items-center justify-center text-center py-8 px-4 bg-white rounded-2xl border border-slate-200/80 space-y-2">
-                        <span class="text-xs font-black text-slate-500 uppercase tracking-wider">Geen tegels gevonden</span>
-                        <p class="text-[11px] text-slate-400">Pas je zoekterm of filter aan om tegels te tonen.</p>
-                        <button onclick="resetLibraryFilters()" class="mt-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[9px] font-black uppercase tracking-wider transition-all">Filters wissen</button>
-                    </div>
-                `;
-                return;
             }
 
             filteredTiles.forEach((fileName) => {
@@ -2644,16 +2246,12 @@
                 }
 
                 const codeBadgeHTML = `<span class="absolute top-1 left-1 bg-slate-900/80 text-white text-[8px] font-black px-1.5 py-0.5 rounded">${shortCode}</span>`;
-                const catTagHTML = normalizedQuery
-                    ? `<span class="absolute bottom-1 left-1 bg-slate-100 text-slate-600 border border-slate-200 text-[7px] font-bold px-1.5 py-0.5 rounded uppercase">${tileCat}</span>`
-                    : '';
 
                 container.className = `sidebar-item relative rounded-xl shadow-sm border p-2 cursor-pointer ${statusClasses}`;
                 container.title = getFriendlyName(fileName);
                 container.innerHTML = `
                     ${codeBadgeHTML}
                     ${badgeHTML}
-                    ${catTagHTML}
                     <div class="aspect-square flex items-center justify-center overflow-hidden">
                         <img src="${tileAssets[fileName]}" class="max-w-full max-h-full object-contain" 
                              onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\'text-[8px] text-slate-400 font-bold uppercase\'>${shortCode}</span>'" 
