@@ -747,7 +747,257 @@
         let dangersMuiscaActive = false;
         let dragonsActive = false;
         let goldenTemplesActive = false;
-// ... existing code ... -->
+
+        let placedTiles = [];
+        let selectedTileId = null;
+        let zoom = 0.3;
+        let panX = 0;
+        let panY = 0;
+
+        let isPanning = false;
+        let startPan = { x: 0, y: 0 };
+        let isDraggingTile = false;
+        let dragTarget = null;
+        let dragOffset = { x: 0, y: 0 };
+        let hasPagedOrDragged = false;
+        let activePointers = new Set();
+
+        let mapMeta = { title: '', difficulty: 2, rules: '' };
+
+        let sidebarOpen = window.innerWidth >= 768;
+        let savedDesktopSidebarWidth = '';
+        let wasDesktop = window.innerWidth >= 768;
+
+        let projectFilterDifficulty = 'all';
+        let projectFilterExpansion = 'all';
+
+        let snapEnabled = true;
+        let showHexGrid = true;
+        let hexSize = 89.5;
+        let hexOrientation = 'pointy';
+        let snapStep = 0.25;
+        let gridOriginX = 0;
+        let gridOriginY = 0;
+        let isCalibratingHex = false;
+        let calibrationPoints = [];
+
+        let history = [];
+        let historyIndex = -1;
+        let nudgeHistoryTimer = null;
+
+        function getCategoryForTile(fileName) {
+            const base = fileName.replace('.gif', '');
+            const num = parseInt(base);
+            if (isNaN(num)) {
+                if (['S', 'T', 'U', 'V', 'W', 'X'].includes(base)) return 'demonen';
+                return 'basisspel';
+            }
+            if (num === 1 || num === 2) return 'basisspel';
+            if (num >= 3 && num <= 36) return 'muisca';
+            if ((num >= 37 && num <= 44) || (num >= 55 && num <= 60)) return 'blokkades';
+            if (num >= 45 && num <= 54) return 'draken';
+            if (num >= 61 && num <= 70) return 'tempels';
+            return 'basisspel';
+        }
+
+        function getTileZIndexBase(fileName) {
+            const num = parseInt(fileName);
+            const isBlockade = !isNaN(num) && ((num >= 37 && num <= 44) || (num >= 55 && num <= 60));
+            return isBlockade ? 1000 : 100;
+        }
+
+        function detectExpansionsFromTiles(tilesArray = []) {
+            let hasBasis = false;
+            let demons = false;
+            let dangersMuisca = false;
+            let dragons = false;
+            let goldenTemples = false;
+
+            (tilesArray || []).forEach(t => {
+                const base = (t.id || '').replace('.gif', '');
+                const num = parseInt(base);
+                if (isNaN(num)) {
+                    if (['S', 'T', 'U', 'V', 'W', 'X'].includes(base)) demons = true;
+                    else hasBasis = true;
+                } else if (num === 1 || num === 2 || (num >= 39 && num <= 44)) {
+                    hasBasis = true;
+                } else if (num === 37 || num === 38) {
+                    demons = true;
+                } else if (num >= 3 && num <= 36) {
+                    dangersMuisca = true;
+                } else if (num >= 45 && num <= 54) {
+                    dragons = true;
+                } else if ((num >= 55 && num <= 60) || (num >= 61 && num <= 70)) {
+                    goldenTemples = true;
+                }
+            });
+
+            return { hasBasis, demons, dangersMuisca, dragons, goldenTemples };
+        }
+
+        function getRequiredExpansionsList(tilesSource = placedTiles) {
+            if (!tilesSource || tilesSource.length === 0) return [];
+            const det = detectExpansionsFromTiles(tilesSource);
+            const boxes = [];
+
+            if (det.hasBasis || (!det.demons && !det.dangersMuisca && !det.dragons && !det.goldenTemples)) {
+                boxes.push({
+                    label: '🗺️ Basisspel',
+                    badgeClass: 'bg-slate-200 text-slate-800',
+                    bg: '#e2e8f0',
+                    color: '#1e293b'
+                });
+            }
+            if (det.demons) {
+                boxes.push({
+                    label: '😈 Helden & Demonen',
+                    badgeClass: 'bg-purple-200 text-purple-900',
+                    bg: '#e9d5ff',
+                    color: '#581c87'
+                });
+            }
+            if (det.dangersMuisca) {
+                boxes.push({
+                    label: '🏺 Gevaren & Muisca',
+                    badgeClass: 'bg-amber-200 text-amber-900',
+                    bg: '#fde68a',
+                    color: '#78350f'
+                });
+            }
+            if (det.dragons) {
+                boxes.push({
+                    label: '🐉 Draken & Schatten',
+                    badgeClass: 'bg-teal-200 text-teal-900',
+                    bg: '#99f6e4',
+                    color: '#134e4a'
+                });
+            }
+            if (det.goldenTemples) {
+                boxes.push({
+                    label: '🏛️ Gouden Tempels',
+                    badgeClass: 'bg-yellow-200 text-yellow-900',
+                    bg: '#fef08a',
+                    color: '#713f12'
+                });
+            }
+            return boxes;
+        }
+
+        function getProjectExpansions(p) {
+            if (p && Array.isArray(p.placedTiles) && p.placedTiles.length > 0) {
+                const det = detectExpansionsFromTiles(p.placedTiles);
+                return {
+                    demons: det.demons,
+                    dangersMuisca: det.dangersMuisca,
+                    dragons: det.dragons,
+                    goldenTemples: det.goldenTemples
+                };
+            }
+            return {
+                demons: !!(p?.expansions?.demons),
+                dangersMuisca: !!(p?.expansions?.dangersMuisca),
+                dragons: !!(p?.expansions?.dragons),
+                goldenTemples: !!(p?.expansions?.goldenTemples)
+            };
+        }
+
+        function applyResponsiveSidebarWidth() {
+            if (!mainSidebar) return;
+            if (window.innerWidth >= 768 && sidebarOpen) {
+                mainSidebar.style.width = savedDesktopSidebarWidth || '320px';
+            } else {
+                mainSidebar.style.width = '';
+            }
+        }
+
+        function updateSidebarUI() {
+            if (!mainSidebar) return;
+            if (sidebarOpen) {
+                mainSidebar.classList.remove('hidden');
+                mainSidebar.classList.add('flex');
+            } else {
+                mainSidebar.classList.add('hidden');
+                mainSidebar.classList.remove('flex');
+            }
+            applyResponsiveSidebarWidth();
+        }
+
+        function toggleSidebar() {
+            sidebarOpen = !sidebarOpen;
+            updateSidebarUI();
+            saveStateToLocal();
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            const titleEl = document.getElementById('confirm-title');
+            const msgEl = document.getElementById('confirm-message');
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
+
+            const cleanup = () => {
+                confirmModal.classList.add('hidden');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = () => cleanup();
+            okBtn.onclick = () => {
+                cleanup();
+                if (typeof onConfirm === 'function') onConfirm();
+            };
+
+            confirmModal.classList.remove('hidden');
+        }
+
+        function pushState() {
+            const snapshot = JSON.stringify(placedTiles);
+            if (historyIndex >= 0 && history[historyIndex] === snapshot) return;
+            history = history.slice(0, historyIndex + 1);
+            history.push(snapshot);
+            if (history.length > 50) {
+                history.shift();
+            } else {
+                historyIndex++;
+            }
+            updateUndoRedoUI();
+        }
+
+        function undo() {
+            if (historyIndex <= 0) return;
+            historyIndex--;
+            placedTiles = JSON.parse(history[historyIndex]);
+            if (selectedTileId && !placedTiles.some(t => t.instanceId === selectedTileId)) {
+                selectedTileId = null;
+            }
+            renderCanvas();
+            renderLibrary();
+            saveStateToLocal();
+            updateUndoRedoUI();
+        }
+
+        function redo() {
+            if (historyIndex >= history.length - 1) return;
+            historyIndex++;
+            placedTiles = JSON.parse(history[historyIndex]);
+            if (selectedTileId && !placedTiles.some(t => t.instanceId === selectedTileId)) {
+                selectedTileId = null;
+            }
+            renderCanvas();
+            renderLibrary();
+            saveStateToLocal();
+            updateUndoRedoUI();
+        }
+
+        function updateUndoRedoUI() {
+            const undoBtn = document.getElementById('btn-undo');
+            const redoBtn = document.getElementById('btn-redo');
+            if (undoBtn) undoBtn.disabled = historyIndex <= 0;
+            if (redoBtn) redoBtn.disabled = historyIndex >= history.length - 1;
+        }
+
         function toggleDemons(isActive) {
             demonsActive = isActive;
             updateAllExpansionsButton();
