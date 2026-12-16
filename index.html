@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tegel Studio Pro - Project Manager</title>
+    <title>Tegel Studio Pro - Project Manager (v52)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
@@ -328,7 +328,7 @@
     <!-- Projecten Manager Modal -->
     <div id="project-modal" class="modal-overlay fixed inset-0 z-[250] hidden flex items-center justify-center p-4 sm:p-6">
         <div class="bg-white w-full max-w-md rounded-[2rem] p-6 sm:p-8 shadow-2xl flex flex-col max-h-[88dvh]">
-            <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                 <h3 class="text-base sm:text-lg font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-blue-600"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                     Projectenbeheer
@@ -337,6 +337,22 @@
                 <button onclick="toggleProjectDrawer()" class="text-slate-400 hover:text-slate-900 transition-colors p-1">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
+            </div>
+
+            <!-- Filter opties op Moeilijkheidsgraad & Uitbreidingen -->
+            <div class="mb-3 space-y-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 shrink-0">
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Moeilijkheid:</span>
+                    <div id="project-filter-difficulty" class="flex items-center gap-1 flex-wrap">
+                        <!-- Dynamisch gevuld door renderProjectFilters() -->
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Uitbreiding:</span>
+                    <div id="project-filter-expansion" class="flex items-center gap-1 flex-wrap">
+                        <!-- Dynamisch gevuld door renderProjectFilters() -->
+                    </div>
+                </div>
             </div>
             
             <div id="project-list" class="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50/50 rounded-2xl mb-4">
@@ -487,6 +503,17 @@
         <!-- Desktop Resize Handle op de rechter rand -->
         <div id="sidebar-resize-handle" class="hidden md:block absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-blue-500/20 active:bg-blue-500/40 transition-colors z-[160]"></div>
 
+        <!-- Desktop Zijbalk Header -->
+        <div class="hidden md:flex items-center justify-between px-4 py-3 bg-slate-900 text-white border-b border-slate-800 shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-black uppercase tracking-wider">Tegel Bibliotheek</span>
+                <span id="library-tile-count" class="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <button onclick="toggleSidebar()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" title="Zijbalk inklappen">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+            </button>
+        </div>
+
         <!-- Mobiele sluitbalk bovenaan bibliotheek inclusief Uitbreidingen en Sluitknop (X) -->
         <div class="p-2.5 border-b border-slate-200 flex items-center justify-between md:hidden bg-slate-900 text-white shadow-md gap-2 shrink-0">
             <!-- Mobiele Uitbreidingen Toggles direct in de header bar -->
@@ -528,10 +555,28 @@
         </div>
 
         <div class="flex-1 overflow-hidden flex flex-col min-h-0">
-            <!-- Categorie Tabs -->
-            <div class="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-100 bg-slate-50/30 shrink-0">
+            <!-- Zoekbalk, Categorie Tabs & Status Filters -->
+            <div class="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 bg-slate-50/70 space-y-2.5 shrink-0">
+                <!-- Zoekveld -->
+                <div class="relative">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="tile-search-input" oninput="setSearchQuery(this.value)" placeholder="Zoek tegel (bijv. A, 15, 70a, water)..." class="w-full bg-white border border-slate-200 focus:border-blue-500 rounded-xl py-1.5 pl-8 pr-7 text-xs font-semibold text-slate-800 placeholder:text-slate-400 outline-none transition-colors">
+                    <button id="clear-search-btn" onclick="clearSearchQuery()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5" title="Zoekopdracht wissen">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+
+                <!-- Categorie Tabs -->
                 <div class="flex flex-wrap gap-1.5" id="category-tabs">
                     <!-- Categorie knoppen worden hier dynamisch gegenereerd -->
+                </div>
+
+                <!-- Status & Speciale Tegels Filter -->
+                <div class="flex items-center gap-1 pt-0.5" id="status-filter-tabs">
+                    <button data-filter="all" onclick="setStatusFilter('all')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all">Alle</button>
+                    <button data-filter="free" onclick="setStatusFilter('free')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all">Vrij</button>
+                    <button data-filter="placed" onclick="setStatusFilter('placed')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all">Op bord</button>
+                    <button data-filter="special" onclick="setStatusFilter('special')" class="status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all">Start/Eind</button>
                 </div>
             </div>
 
@@ -541,11 +586,14 @@
             </div>
         </div>
 
-        <!-- Onderste Paneel (Desktop Toggles & Directe JPG Export) -->
-        <div class="p-3 sm:p-4 md:p-5 bg-white border-t border-slate-200 space-y-3 shrink-0">
+        <!-- Onderste Paneel (Desktop Toggles, Snelacties & Directe JPG Export) -->
+        <div class="p-3 sm:p-4 bg-white border-t border-slate-200 space-y-2.5 shrink-0">
             <!-- Uitbreidingen Toggles Paneel (Alleen zichtbaar op Desktop) -->
-            <div class="hidden md:block space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Uitbreidingen</span>
+            <div class="hidden md:block space-y-1.5 bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Uitbreidingen</span>
+                    <button id="btn-toggle-all-exp" onclick="toggleAllExpansions()" class="text-[9px] font-black text-blue-600 hover:text-blue-800 uppercase tracking-wider transition-colors">Alles aan</button>
+                </div>
                 
                 <!-- Toggle Demonen -->
                 <div class="flex items-center justify-between">
@@ -584,7 +632,27 @@
                 </div>
             </div>
 
-            <button id="btn-save" onclick="exportCurrentMapAsJpg()" class="w-full bg-slate-900 hover:bg-black text-white font-black py-3 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+            <!-- Snelle Project & Kaart Buttons in de linker zijbalk -->
+            <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="toggleProjectDrawer()" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Projecten
+                </button>
+                <button onclick="openSaveModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    Opslaan
+                </button>
+                <button onclick="openManifestModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+                    Manifest
+                </button>
+                <button onclick="resetCanvas()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black py-2 px-2.5 rounded-xl text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    Nieuw Bord
+                </button>
+            </div>
+
+            <button id="btn-save" onclick="exportCurrentMapAsJpg()" class="w-full bg-slate-900 hover:bg-black text-white font-black py-2.5 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span id="save-text" class="text-[10px] uppercase tracking-wider">Exporteer Kaart (JPG)</span>
             </button>
@@ -804,10 +872,16 @@
         ];
         
         let activeCategory = 'basisspel';
+        let activeStatusFilter = 'all';
+        let searchQuery = '';
         let demonsActive = false;
         let dangersMuiscaActive = false;
         let dragonsActive = false;
         let goldenTemplesActive = false;
+
+        // Filterstatus voor Projectenbeheer
+        let projectFilterDifficulty = 'all';
+        let projectFilterExpansion = 'all';
 
         let placedTiles = [];
         let selectedTileId = null;
@@ -1021,6 +1095,7 @@
             document.getElementById('demons-toggle-desktop').checked = isActive;
             document.getElementById('demons-toggle-mobile').checked = isActive;
             
+            updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
             saveStateToLocal();
@@ -1031,6 +1106,7 @@
             document.getElementById('dangers-muisca-toggle-desktop').checked = isActive;
             document.getElementById('dangers-muisca-toggle-mobile').checked = isActive;
 
+            updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
             updateRulesStatusBadge();
@@ -1042,6 +1118,7 @@
             document.getElementById('dragons-toggle-desktop').checked = isActive;
             document.getElementById('dragons-toggle-mobile').checked = isActive;
 
+            updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
             saveStateToLocal();
@@ -1052,16 +1129,75 @@
             document.getElementById('temples-toggle-desktop').checked = isActive;
             document.getElementById('temples-toggle-mobile').checked = isActive;
 
+            updateAllExpansionsButton();
             renderCategoryTabs();
             renderLibrary();
             updateRulesStatusBadge();
             saveStateToLocal();
         }
 
+        function toggleAllExpansions() {
+            const shouldEnable = !(demonsActive && dangersMuiscaActive && dragonsActive && goldenTemplesActive);
+            toggleDemons(shouldEnable);
+            toggleDangersMuisca(shouldEnable);
+            toggleDragons(shouldEnable);
+            toggleGoldenTemples(shouldEnable);
+        }
+
+        function updateAllExpansionsButton() {
+            const btn = document.getElementById('btn-toggle-all-exp');
+            if (!btn) return;
+            const allOn = demonsActive && dangersMuiscaActive && dragonsActive && goldenTemplesActive;
+            btn.textContent = allOn ? 'Alles uit' : 'Alles aan';
+        }
+
         function setCategory(catId) {
             activeCategory = catId;
             renderCategoryTabs();
             renderLibrary();
+        }
+
+        function setStatusFilter(filterVal) {
+            activeStatusFilter = filterVal;
+            document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                const isSelected = btn.dataset.filter === filterVal;
+                btn.className = isSelected
+                    ? 'status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white transition-all'
+                    : 'status-filter-btn flex-1 py-1 px-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-all';
+            });
+            renderLibrary();
+        }
+
+        function setSearchQuery(val) {
+            searchQuery = (val || '').trim();
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (clearBtn) {
+                if (searchQuery.length > 0) clearBtn.classList.remove('hidden');
+                else clearBtn.classList.add('hidden');
+            }
+            renderLibrary();
+        }
+
+        function clearSearchQuery() {
+            const input = document.getElementById('tile-search-input');
+            if (input) input.value = '';
+            setSearchQuery('');
+        }
+
+        function resetLibraryFilters() {
+            clearSearchQuery();
+            setStatusFilter('all');
+        }
+
+        function isSpecialTile(fileName) {
+            const code = fileName.replace('.gif', '');
+            if (['A', 'B', 'Y', 'Z', '70a', '70b'].includes(code)) return true;
+            const num = parseInt(code);
+            if (!isNaN(num)) {
+                if (num >= 29 && num <= 36) return true; // Muisca Shrines
+                if (num >= 61 && num <= 63) return true; // Edelsteen-tempels
+            }
+            return false;
         }
 
         function renderCategoryTabs() {
@@ -1943,6 +2079,7 @@
                     document.getElementById('dragons-toggle-mobile').checked = dragonsActive;
                     document.getElementById('temples-toggle-mobile').checked = goldenTemplesActive;
 
+                    updateAllExpansionsButton();
                     applyResponsiveSidebarWidth();
                     return true;
                 }
@@ -1959,18 +2096,116 @@
             }
         }
 
+        function setProjectDifficultyFilter(val) {
+            projectFilterDifficulty = (projectFilterDifficulty === val && val !== 'all') ? 'all' : val;
+            renderProjectList();
+        }
+
+        function setProjectExpansionFilter(val) {
+            projectFilterExpansion = (projectFilterExpansion === val && val !== 'all') ? 'all' : val;
+            renderProjectList();
+        }
+
+        function resetProjectFilters() {
+            projectFilterDifficulty = 'all';
+            projectFilterExpansion = 'all';
+            renderProjectList();
+        }
+
+        function renderProjectFilters() {
+            const diffContainer = document.getElementById('project-filter-difficulty');
+            const expContainer = document.getElementById('project-filter-expansion');
+            if (!diffContainer || !expContainer) return;
+
+            const diffOptions = [
+                { id: 'all', label: 'Alle', activeClass: 'bg-slate-900 text-white border-slate-900', inactiveClass: 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100' },
+                { id: '1', label: '⭐', activeClass: 'bg-emerald-500 text-white border-emerald-600 shadow-sm', inactiveClass: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' },
+                { id: '2', label: '⭐⭐', activeClass: 'bg-orange-500 text-white border-orange-600 shadow-sm', inactiveClass: 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100' },
+                { id: '3', label: '⭐⭐⭐', activeClass: 'bg-rose-500 text-white border-rose-600 shadow-sm', inactiveClass: 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100' }
+            ];
+
+            diffContainer.innerHTML = '';
+            diffOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                const isSel = projectFilterDifficulty === opt.id;
+                btn.className = `px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border transition-all ${isSel ? opt.activeClass : opt.inactiveClass}`;
+                btn.textContent = opt.label;
+                btn.onclick = () => setProjectDifficultyFilter(opt.id);
+                diffContainer.appendChild(btn);
+            });
+
+            const expOptions = [
+                { id: 'all', label: 'Alle' },
+                { id: 'basis', label: '🗺️ Basis' },
+                { id: 'demonen', label: '😈 Demons' },
+                { id: 'muisca', label: '🏺 Muisca' },
+                { id: 'draken', label: '🐉 Dragons' },
+                { id: 'tempels', label: '🏛️ Tempels' }
+            ];
+
+            expContainer.innerHTML = '';
+            expOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                const isSel = projectFilterExpansion === opt.id;
+                btn.className = `px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border transition-all ${
+                    isSel
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`;
+                btn.textContent = opt.label;
+                btn.onclick = () => setProjectExpansionFilter(opt.id);
+                expContainer.appendChild(btn);
+            });
+        }
+
         function renderProjectList() {
+            renderProjectFilters();
             const projects = getAllProjects();
             projectList.innerHTML = '';
             
-            const names = Object.keys(projects).sort();
+            const allNames = Object.keys(projects).sort();
+            const isFiltered = projectFilterDifficulty !== 'all' || projectFilterExpansion !== 'all';
+
+            const names = allNames.filter(name => {
+                const p = projects[name];
+                const difficulty = String(parseInt(p.mapMeta?.difficulty) || 2);
+                if (projectFilterDifficulty !== 'all' && difficulty !== projectFilterDifficulty) {
+                    return false;
+                }
+
+                if (projectFilterExpansion !== 'all') {
+                    const exps = getProjectExpansions(p);
+                    if (projectFilterExpansion === 'basis') {
+                        if (exps.demons || exps.dangersMuisca || exps.dragons || exps.goldenTemples) return false;
+                    } else if (projectFilterExpansion === 'demonen' && !exps.demons) {
+                        return false;
+                    } else if (projectFilterExpansion === 'muisca' && !exps.dangersMuisca) {
+                        return false;
+                    } else if (projectFilterExpansion === 'draken' && !exps.dragons) {
+                        return false;
+                    } else if (projectFilterExpansion === 'tempels' && !exps.goldenTemples) {
+                        return false;
+                    }
+                }
+                return true;
+            });
             
             if (projectCount) {
-                projectCount.textContent = names.length;
+                projectCount.textContent = isFiltered ? `${names.length}/${allNames.length}` : allNames.length;
+            }
+
+            if (allNames.length === 0) {
+                projectList.innerHTML = '<p class="text-[10px] text-slate-300 italic px-2 py-10 text-center uppercase tracking-widest font-bold">Leeg</p>';
+                return;
             }
 
             if (names.length === 0) {
-                projectList.innerHTML = '<p class="text-[10px] text-slate-300 italic px-2 py-10 text-center uppercase tracking-widest font-bold">Leeg</p>';
+                projectList.innerHTML = `
+                    <div class="py-8 px-3 text-center space-y-2.5">
+                        <p class="text-[10px] text-slate-400 italic uppercase tracking-wider font-bold">Geen projecten gevonden met dit filter</p>
+                        <button onclick="resetProjectFilters()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-black px-3 py-1.5 rounded-lg text-[9px] uppercase tracking-wider transition-all">Filters wissen</button>
+                    </div>
+                `;
                 return;
             }
 
@@ -2292,9 +2527,54 @@
 
         function renderLibrary() {
             tileLibrary.innerHTML = '';
-            
-            let filteredTiles = tileNames.filter(fileName => getCategoryForTile(fileName) === activeCategory);
-            if (activeCategory === 'muisca') {
+
+            const visibleCategoryIds = new Set(
+                categories
+                    .filter(cat => {
+                        if (cat.id === 'basisspel' || cat.id === 'blokkades') return true;
+                        if (cat.id === 'demonen') return demonsActive;
+                        if (cat.id === 'muisca') return dangersMuiscaActive;
+                        if (cat.id === 'draken') return dragonsActive;
+                        if (cat.id === 'tempels') return goldenTemplesActive;
+                        return false;
+                    })
+                    .map(c => c.id)
+            );
+
+            const normalizedQuery = searchQuery.toLowerCase();
+            let filteredTiles = tileNames.filter(fileName => {
+                const cat = getCategoryForTile(fileName);
+                if (!visibleCategoryIds.has(cat)) return false;
+
+                // Bij een actieve zoekopdracht zoeken we over alle ingeschakelde sets; anders binnen de actieve categorie-tab
+                if (!normalizedQuery && cat !== activeCategory) return false;
+
+                if (normalizedQuery) {
+                    const code = fileName.replace('.gif', '').toLowerCase();
+                    const friendly = getFriendlyName(fileName).toLowerCase();
+                    if (!code.includes(normalizedQuery) && !friendly.includes(normalizedQuery)) {
+                        return false;
+                    }
+                }
+
+                const status = checkTileStatus(fileName);
+                const num = parseInt(fileName);
+                const isLockedByExpansion =
+                    (cat === 'blokkades' && (fileName === '37.gif' || fileName === '38.gif') && !demonsActive) ||
+                    (cat === 'blokkades' && !isNaN(num) && num >= 55 && num <= 60 && !goldenTemplesActive);
+
+                if (activeStatusFilter === 'free') {
+                    if (status !== 'free' || isLockedByExpansion) return false;
+                } else if (activeStatusFilter === 'placed') {
+                    if (status !== 'self') return false;
+                } else if (activeStatusFilter === 'special') {
+                    if (!isSpecialTile(fileName)) return false;
+                }
+
+                return true;
+            });
+
+            if (activeCategory === 'muisca' && !normalizedQuery) {
                 filteredTiles.sort((a, b) => {
                     const numA = parseInt(a);
                     const numB = parseInt(b);
@@ -2305,16 +2585,34 @@
                 });
             }
 
+            const countEl = document.getElementById('library-tile-count');
+            if (countEl) {
+                countEl.textContent = filteredTiles.length;
+            }
+
+            if (filteredTiles.length === 0) {
+                tileLibrary.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center text-center py-8 px-4 bg-white rounded-2xl border border-slate-200/80 space-y-2">
+                        <span class="text-xs font-black text-slate-500 uppercase tracking-wider">Geen tegels gevonden</span>
+                        <p class="text-[11px] text-slate-400">Pas je zoekterm of filter aan om tegels te tonen.</p>
+                        <button onclick="resetLibraryFilters()" class="mt-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[9px] font-black uppercase tracking-wider transition-all">Filters wissen</button>
+                    </div>
+                `;
+                return;
+            }
+
             filteredTiles.forEach((fileName) => {
                 const status = checkTileStatus(fileName);
                 const container = document.createElement('div');
                 const num = parseInt(fileName);
+                const tileCat = getCategoryForTile(fileName);
+                const shortCode = fileName.replace('.gif', '');
                 
                 let statusClasses = 'bg-white border-slate-200';
                 let badgeHTML = '';
                 let clickAction = () => addTile(fileName);
 
-                if (activeCategory === 'blokkades' && (fileName === "37.gif" || fileName === "38.gif")) {
+                if (tileCat === 'blokkades' && (fileName === "37.gif" || fileName === "38.gif")) {
                     if (!demonsActive) {
                         statusClasses = 'opacity-30 border-slate-200 bg-slate-100 pointer-events-none cursor-not-allowed grayscale';
                         badgeHTML = `<span class="absolute top-1 right-1 bg-slate-500 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Vereist Demonen</span>`;
@@ -2322,7 +2620,7 @@
                     }
                 }
 
-                if (activeCategory === 'blokkades' && !isNaN(num) && num >= 55 && num <= 60) {
+                if (tileCat === 'blokkades' && !isNaN(num) && num >= 55 && num <= 60) {
                     if (!goldenTemplesActive) {
                         statusClasses = 'opacity-30 border-slate-200 bg-slate-100 pointer-events-none cursor-not-allowed grayscale';
                         badgeHTML = `<span class="absolute top-1 right-1 bg-slate-500 text-white text-[7px] font-black px-1 py-0.5 rounded uppercase tracking-wider scale-95 origin-top-right">Vereist Tempels</span>`;
@@ -2345,12 +2643,20 @@
                     clickAction = null;
                 }
 
+                const codeBadgeHTML = `<span class="absolute top-1 left-1 bg-slate-900/80 text-white text-[8px] font-black px-1.5 py-0.5 rounded">${shortCode}</span>`;
+                const catTagHTML = normalizedQuery
+                    ? `<span class="absolute bottom-1 left-1 bg-slate-100 text-slate-600 border border-slate-200 text-[7px] font-bold px-1.5 py-0.5 rounded uppercase">${tileCat}</span>`
+                    : '';
+
                 container.className = `sidebar-item relative rounded-xl shadow-sm border p-2 cursor-pointer ${statusClasses}`;
+                container.title = getFriendlyName(fileName);
                 container.innerHTML = `
+                    ${codeBadgeHTML}
                     ${badgeHTML}
+                    ${catTagHTML}
                     <div class="aspect-square flex items-center justify-center overflow-hidden">
                         <img src="${tileAssets[fileName]}" class="max-w-full max-h-full object-contain" 
-                             onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\'text-[8px] text-slate-400 font-bold uppercase\'>${fileName.split('.')[0]}</span>'" 
+                             onerror="this.style.display='none'; this.parentElement.innerHTML='<span class=\'text-[8px] text-slate-400 font-bold uppercase\'>${shortCode}</span>'" 
                              style="image-rendering: pixelated;">
                     </div>
                 `;
